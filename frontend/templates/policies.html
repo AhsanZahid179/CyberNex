@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="grid two">
+  <div class="card">
+    <div class="card-head"><h2>Describe a security intent</h2><span class="pill">Restricted language</span></div>
+    <label for="intent-text">Intent</label>
+    <textarea id="intent-text" maxlength="500" placeholder="Protect the university web server. If a source sends more than 500 HTTP requests per second for 5 consecutive seconds, block it for 60 seconds."></textarea>
+    <p class="muted small">Supported: one target (e.g. "web server", a host id or IP), a threshold such as "more than 500 HTTP requests / packets per second" or "more than 5 Mbps", an optional sustain time, and a response: block / restrict, rate-limit … to N kbps, warn, or monitor. The text is never executed; it only produces a candidate policy that you review and save.</p>
+    <div class="actions"><button type="button" id="intent-preview" class="primary">Interpret</button></div>
+    <div id="intent-result" class="hidden">
+      <hr class="muted">
+      <div id="intent-errors"></div>
+      <dl class="preview" id="intent-candidate"></dl>
+      <ul class="list-plain small muted" id="intent-assumptions"></ul>
+      <div class="actions">
+        <button type="button" id="intent-save" class="primary">Save as policy</button>
+        <button type="button" id="intent-edit">Edit in builder</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2 id="builder-title">Policy builder</h2><button type="button" id="builder-reset" class="small ghost">Clear</button></div>
+    <form id="builder" novalidate>
+      <div class="form-grid">
+        <div><label for="f-name">Name</label><input id="f-name" name="name" maxlength="80"><div class="field-error" data-for="name"></div></div>
+        <div><label for="f-target">Protected target</label><select id="f-target" name="target"></select><div class="field-error" data-for="target"></div></div>
+        <div><label for="f-metric">Metric</label><select id="f-metric" name="metric"></select><div class="field-error" data-for="metric"></div></div>
+        <div><label for="f-threshold">Threshold</label><input id="f-threshold" name="threshold" type="number" min="0" step="any"><div class="field-error" data-for="threshold"></div></div>
+        <div><label for="f-duration">Sustained for (s)</label><input id="f-duration" name="duration_seconds" type="number" min="1" max="300" step="1" value="5"><div class="field-error" data-for="duration_seconds"></div></div>
+        <div><label for="f-response">Response</label><select id="f-response" name="response"></select><div class="field-error" data-for="response"></div></div>
+        <div><label for="f-block">Restriction time (s)</label><input id="f-block" name="block_duration_seconds" type="number" min="10" max="3600" step="1" value="60"><div class="field-error" data-for="block_duration_seconds"></div></div>
+        <div><label for="f-rate">Rate limit (kbps)</label><input id="f-rate" name="rate_limit_kbps" type="number" min="8" step="1"><div class="field-error" data-for="rate_limit_kbps"></div></div>
+        <div><label for="f-ratio">Warning level (fraction)</label><input id="f-ratio" name="warning_ratio" type="number" min="0.1" max="0.99" step="0.05" value="0.8"><div class="field-error" data-for="warning_ratio"></div></div>
+      </div>
+      <p class="checkbox"><input type="checkbox" id="f-enabled" name="enabled" checked><label for="f-enabled">Enabled</label></p>
+      <div class="field-error" data-for="policy"></div>
+      <div class="actions"><button type="submit" class="primary" id="builder-submit">Create policy</button></div>
+    </form>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>Security policies</h2><span class="muted small">One enabled policy per target and metric</span></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Target</th><th>Condition</th><th>Response</th><th>Status</th><th>Origin</th><th class="num">Ver.</th><th>Actions</th></tr></thead>
+      <tbody id="policy-rows"></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/policies.js') }}"></script>{% endblock %}

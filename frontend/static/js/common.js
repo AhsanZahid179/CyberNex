@@ -1,0 +1,151 @@
+/* SENTRY-NG shared browser helpers.
+ * Security: all dynamic text is inserted with textContent (never innerHTML), and every
+ * state-changing request carries the CSRF token from the page's meta tag. */
+"use strict";
+
+const SNG = (() => {
+  const csrf = document.querySelector('meta[name="csrf-token"]')?.content || "";
+
+  async function api(method, url, body) {
+    const opts = { method, headers: { Accept: "application/json" }, credentials: "same-origin" };
+    if (body !== undefined) {
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    if (method !== "GET") opts.headers["X-CSRFToken"] = csrf;
+    const resp = await fetch(url, opts);
+    if (resp.status === 401) { window.location.href = "/login"; throw new Error("signed out"); }
+    let data = null;
+    try { data = await resp.json(); } catch (_) { data = null; }
+    if (!resp.ok) {
+      const err = new Error((data && (data.error || (data.errors && data.errors.map(e => e.message).join("; ")))) || `HTTP ${resp.status}`);
+      err.status = resp.status; err.data = data;
+      throw err;
+    }
+    return data;
+  }
+
+  /* el("div", {class: "x", onclick: fn}, ["text", childNode]) */
+  function el(tag, attrs, children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2), v);
+      else if (k === "class") node.className = v;
+      else if (k === "text") node.textContent = v;
+      else node.setAttribute(k, v === true ? "" : String(v));
+    }
+    for (const c of [].concat(children ?? [])) {
+      if (c === null || c === undefined || c === false) continue;
+      node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return node;
+  }
+
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); return node; }
+
+  function fmtTime(iso, withDate) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    return withDate ? d.toLocaleString() : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  }
+
+  function fmtNum(v, digits) {
+    if (v === null || v === undefined || Number.isNaN(v)) return "—";
+    const abs = Math.abs(v);
+    if (abs >= 1e9) return (v / 1e9).toFixed(1) + "G";
+    if (abs >= 1e6) return (v / 1e6).toFixed(1) + "M";
+    if (abs >= 1e4) return (v / 1e3).toFixed(1) + "k";
+    return Number(v).toLocaleString(undefined, { maximumFractionDigits: digits ?? 1 });
+  }
+
+  const LEVEL = { normal: "good", warning: "warning", critical: "critical" };
+  function levelPill(level) {
+    const cls = LEVEL[level] || "";
+    return el("span", { class: `pill ${cls}` }, [el("span", { class: "dot" }), (level || "unknown").toUpperCase()]);
+  }
+  function statusPill(text, cls) {
+    return el("span", { class: `pill ${cls || ""}` }, [el("span", { class: "dot" }), text]);
+  }
+
+  function emptyRow(colspan, title, detail) {
+    return el("tr", {}, el("td", { colspan, class: "empty" }, [el("strong", { text: title }), detail || ""]));
+  }
+
+  function toast(message, kind) {
+    const stack = document.getElementById("toasts");
+    if (!stack) return;
+    const t = el("div", { class: `toast ${kind || ""}`, role: "status", text: message });
+    stack.append(t);
+    setTimeout(() => t.remove(), 5000);
+  }
+
+  function confirmAction(title, body, okLabel) {
+    const dlg = document.getElementById("confirm-dialog");
+    document.getElementById("confirm-title").textContent = title;
+    document.getElementById("confirm-body").textContent = body;
+    const ok = document.getElementById("confirm-ok");
+    ok.textContent = okLabel || "Confirm";
+    return new Promise(resolve => {
+      const done = (v) => { dlg.close(); ok.onclick = null; cancel.onclick = null; resolve(v); };
+      const cancel = document.getElementById("confirm-cancel");
+      ok.onclick = () => done(true);
+      cancel.onclick = () => done(false);
+      dlg.oncancel = () => resolve(false);
+      dlg.showModal();
+    });
+  }
+
+  function showDetail(title, contentNode) {
+    const dlg = document.getElementById("detail-dialog");
+    document.getElementById("detail-title").textContent = title;
+    clear(document.getElementById("detail-body")).append(contentNode);
+    document.getElementById("detail-close").onclick = () => dlg.close();
+    dlg.showModal();
+  }
+
+  function kv(pairs) {
+    const dl = el("dl", { class: "kv" });
+    for (const [k, v] of pairs) dl.append(el("dt", { text: k }), el("dd", {}, v instanceof Node ? v : String(v ?? "—")));
+    return dl;
+  }
+
+  /* Poll a loader; pause while the tab is hidden. */
+  function poll(fn, ms) {
+    let timer = null;
+    const tick = async () => {
+      try { await fn(); } catch (e) { if (e.message !== "signed out") console.warn(e); }
+      timer = setTimeout(tick, ms);
+    };
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) { clearTimeout(timer); timer = null; }
+      else if (!timer) tick();
+    });
+    tick();
+  }
+
+  /* Topbar status: controller + safe mode, from the real overview endpoint. */
+  function setPill(id, text, cls) {
+    const p = document.getElementById(id);
+    if (!p) return;
+    p.className = `pill ${cls}`;
+    p.lastElementChild.textContent = text;
+  }
+  async function refreshTopbar(overview) {
+    const o = overview || await api("GET", "/api/overview");
+    setPill("ctrl-pill", o.controller.connected ? "Controller: connected" : "Controller: disconnected",
+      o.controller.connected ? "good" : "critical");
+    setPill("safe-pill", o.safe_mode ? "Safe mode: ON (no enforcement)" : "Auto-enforcement: ON",
+      o.safe_mode ? "warning" : "info");
+    return o;
+  }
+
+  return { api, el, clear, fmtTime, fmtNum, levelPill, statusPill, emptyRow, toast, confirmAction,
+           showDetail, kv, poll, refreshTopbar };
+})();
+
+document.addEventListener("DOMContentLoaded", () => {
+  if (!document.body.dataset.ownTopbar && document.getElementById("ctrl-pill")) {
+    SNG.poll(() => SNG.refreshTopbar(), 10000);
+  }
+});

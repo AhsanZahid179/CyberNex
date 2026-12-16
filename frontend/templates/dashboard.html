@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<div id="ctrl-notice" class="notice warning hidden">
+  <strong>SDN controller not connected.</strong>
+  Switch, host and traffic figures appear once the controller is running and reachable on the local interface.
+  Policies, incidents and audit data below are live from the database.
+</div>
+
+<section class="grid kpis" aria-label="Key indicators">
+  <div class="card kpi"><div class="label">Network status</div><div class="value" id="k-status">—</div><div class="sub" id="k-status-sub"></div></div>
+  <div class="card kpi"><div class="label">Active switches</div><div class="value" id="k-switches">—</div><div class="sub">OpenFlow 1.3</div></div>
+  <div class="card kpi"><div class="label">Connected hosts</div><div class="value" id="k-hosts">—</div><div class="sub">learned by controller</div></div>
+  <div class="card kpi"><div class="label">Active policies</div><div class="value" id="k-policies">—</div><div class="sub">enabled</div></div>
+  <div class="card kpi"><div class="label">Incidents (24 h)</div><div class="value" id="k-incidents">—</div><div class="sub" id="k-open"></div></div>
+  <div class="card kpi"><div class="label">Restricted sources</div><div class="value" id="k-blocked">—</div><div class="sub" id="k-blocked-sub"></div></div>
+</section>
+
+<section class="grid two">
+  <div class="card">
+    <div class="card-head"><h2>Network traffic</h2><span class="pill">Switch-measured</span></div>
+    <div id="chart-switch"></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>HTTP request rate</h2><span class="pill">Server-reported</span></div>
+    <div id="chart-http"></div>
+  </div>
+</section>
+
+<section class="grid side">
+  <div class="card">
+    <div class="card-head"><h2>Recent security events</h2><a href="/incidents" class="small">All incidents</a></div>
+    <ul class="timeline" id="events"></ul>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <div class="card-head"><h2>Threat distribution</h2><span class="muted small">last 24 h</span></div>
+      <div class="grid pair">
+        <div class="kpi"><div class="label"><span class="pill warning"><span class="dot"></span>WARNING</span></div><div class="value" id="k-warn">—</div></div>
+        <div class="kpi"><div class="label"><span class="pill critical"><span class="dot"></span>CRITICAL</span></div><div class="value" id="k-crit">—</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Health indicators</h2></div>
+      <ul class="list-plain" id="health"></ul>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="notice" id="an-note"></div>
+<section class="grid kpis">
+  <div class="card kpi"><div class="label">Mitigation latency (mean)</div><div class="value" id="a-mit">—</div><div class="sub" id="a-mit-sub"></div></div>
+  <div class="card kpi"><div class="label">Restriction duration (mean)</div><div class="value" id="a-res">—</div><div class="sub" id="a-res-sub"></div></div>
+  <div class="card kpi"><div class="label">Rules installed / failed</div><div class="value" id="a-out">—</div><div class="sub">all time</div></div>
+</section>
+<section class="card">
+  <div class="card-head"><h2>Experiment runs</h2><button type="button" class="small" id="export" disabled>Export CSV</button></div>
+  <p class="muted small">Scenario A (no defence) vs Scenario B (SENTRY-NG), and fixed-threshold vs adaptive detection, each over repeated runs. Detection latency, legitimate throughput, packet loss, recovery time and false-positive/negative rates are reported here only from recorded runs.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Run</th><th>Scenario</th><th>Detector</th><th class="num">Detection (s)</th><th class="num">Mitigation (s)</th><th class="num">Recovery (s)</th><th class="num">Legit. throughput</th><th class="num">Loss</th></tr></thead>
+      <tbody id="exp-rows"></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/analytics.js') }}"></script>{% endblock %}

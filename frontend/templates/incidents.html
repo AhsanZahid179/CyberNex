@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <form class="toolbar" id="filters">
+    <div><label for="q">Search</label><input id="q" name="q" maxlength="64" placeholder="IP address or text"></div>
+    <div><label for="level">Threat level</label>
+      <select id="level" name="level"><option value="">All</option><option value="warning">Warning</option><option value="critical">Critical</option></select></div>
+    <div><label for="status">Status</label>
+      <select id="status" name="status"><option value="">All</option><option>open</option><option>mitigated</option><option>suppressed</option><option>recovered</option><option>closed</option></select></div>
+    <button type="submit" class="primary">Apply</button>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th class="num">ID</th><th>Time</th><th>Source</th><th>Destination</th><th>Level</th><th>Reason</th><th>Mitigation</th><th>Status</th><th>Recovery</th></tr></thead>
+      <tbody id="incident-rows"></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/incidents.js') }}"></script><script src="{{ url_for('static', filename='js/incident_list.js') }}"></script>{% endblock %}

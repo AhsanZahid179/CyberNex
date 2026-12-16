@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="grid side">
+  <div class="card">
+    <div class="card-head"><h2>Audit log</h2>
+      <select id="a-cat" aria-label="Category">
+        <option value="">All categories</option><option value="auth">Authentication</option><option value="policy">Policy</option>
+        <option value="mitigation">Mitigation</option><option value="settings">Settings</option><option value="controller">Controller</option><option value="system">System</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table><thead><tr><th>Time</th><th>Actor</th><th>Category</th><th>Action</th><th>Target</th><th>Client</th><th></th></tr></thead><tbody id="audit-rows"></tbody></table>
+    </div>
+    <div class="actions"><button type="button" id="more" class="small">Load older</button></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>System settings</h2></div>
+    <div class="notice small" id="safe-explain">Safe mode keeps detection and alerting running but stops all automated OpenFlow enforcement.</div>
+    <p></p>
+    <div class="actions"><span id="safe-state"></span><button type="button" id="safe-toggle">…</button></div>
+    <hr class="muted">
+    <form id="settings" class="form-grid">
+      <div><label for="s-poll">Statistics poll interval (s)</label><input id="s-poll" name="poll_interval_seconds" type="number" min="1" max="10"></div>
+      <div><label for="s-cool">Alert cooldown (s)</label><input id="s-cool" name="alert_cooldown_seconds" type="number" min="5" max="600"></div>
+      <div><label for="s-ret">Traffic retention (h)</label><input id="s-ret" name="traffic_retention_hours" type="number" min="1" max="168"></div>
+      <div class="actions"><button type="submit" class="primary">Save monitoring settings</button></div>
+    </form>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/audit.js') }}"></script>{% endblock %}

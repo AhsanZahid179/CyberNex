@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{{ page_title }} · SENTRY-NG</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/sentry.css') }}">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z"/><path d="M8 12h8M12 8v8"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">SENTRY-NG</div>
+        <div class="brand-sub">Self-defending SDN</div>
+      </div>
+    </div>
+    <nav class="nav" aria-label="Main">
+      {% for endpoint, url, title, _t in nav %}
+        <a href="{{ url_for('pages.' ~ endpoint) }}" class="{{ 'active' if active == endpoint else '' }}"{% if active == endpoint %} aria-current="page"{% endif %}>{{ title }}</a>
+      {% endfor %}
+    </nav>
+    <div class="sidebar-foot">Isolated lab network · 10.0.0.0/24</div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <h1>{{ page_title }}</h1>
+      <span id="ctrl-pill" class="pill"><span class="dot"></span><span>Controller: checking…</span></span>
+      <span id="safe-pill" class="pill"><span class="dot"></span><span>Safe mode: …</span></span>
+      <span class="muted small">{{ current_user.username }}</span>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="small ghost">Sign out</button>
+      </form>
+    </header>
+    <main class="content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+<div class="toast-stack" id="toasts" aria-live="polite"></div>
+<dialog id="confirm-dialog">
+  <h2 id="confirm-title">Confirm</h2>
+  <p id="confirm-body" class="muted"></p>
+  <div class="actions">
+    <button type="button" id="confirm-cancel">Cancel</button>
+    <button type="button" id="confirm-ok" class="danger">Confirm</button>
+  </div>
+</dialog>
+<dialog id="detail-dialog">
+  <h2 id="detail-title">Details</h2>
+  <div id="detail-body"></div>
+  <div class="actions"><button type="button" id="detail-close">Close</button></div>
+</dialog>
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+<script src="{{ url_for('static', filename='js/chart.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
