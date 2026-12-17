@@ -81,7 +81,10 @@ def install(db, client, *, kind: str, source_ip: str, duration: int, kbps: Optio
         rule.cookie = R.cookie_hex(R.managed_cookie(rule.id))
         mitigation_id, rule_id = m.id, rule.id
 
-    hard_timeout = duration + BACKSTOP_SECONDS
+    # Automatic mitigations are removed by the engine at expiry; the switch hard_timeout is only a
+    # backstop. Manual mitigations are never removed by the engine (recovery rules), so the switch
+    # enforces the administrator's duration exactly and reconciliation records the removal.
+    hard_timeout = duration + (BACKSTOP_SECONDS if origin == "automatic" else 0)
     if kind == "temporary_block":
         result = client.install_block(rule_id, host.ip, dpid_hex, hard_timeout)
     else:

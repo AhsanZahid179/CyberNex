@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from "_icons.html" import icon %}
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -9,35 +10,49 @@
 </head>
 <body>
 <div class="login-page">
-  <div class="card login-card">
+  <section class="login-art" aria-hidden="true">
     <div class="brand">
-      <div class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z"/><path d="M8 12h8M12 8v8"/></svg>
-      </div>
+      <div class="brand-mark">{{ icon("shield") }}</div>
       <div>
-        <div class="brand-name">SENTRY-NG</div>
-        <div class="brand-sub">Network security operations</div>
+        <div class="brand-name">SENTRY<span>-NG</span></div>
+        <div class="brand-sub">Self-defending SDN</div>
       </div>
     </div>
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for category, message in messages %}
-        <div class="flash" role="alert">{{ message }}</div>
-      {% endfor %}
-    {% endwith %}
-    <form method="post" action="{{ url_for('auth.login') }}" autocomplete="on">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div>
-        <label for="username">Username</label>
-        <input id="username" name="username" maxlength="64" required autofocus autocomplete="username">
-      </div>
-      <div>
-        <label for="password">Password</label>
-        <input id="password" name="password" type="password" required autocomplete="current-password">
-      </div>
-      <button type="submit" class="primary">Sign in</button>
-    </form>
-    <p class="muted small">Administrator access only. All sign-in attempts are recorded.</p>
-  </div>
+    <div>
+      <h2>Intent-based defence for <span>software-defined networks</span>.</h2>
+      <p>Describe what must be protected. SENTRY-NG measures traffic at the switches, decides with explainable rules and enforces with verified OpenFlow rules.</p>
+      <ul class="login-points">
+        <li>{{ icon("pulse") }}Switch-measured traffic, never simulated</li>
+        <li>{{ icon("mitigations") }}Blocks and rate limits verified on the switch</li>
+        <li>{{ icon("incidents") }}Every decision explained and audited</li>
+      </ul>
+    </div>
+    <div class="muted small">Isolated lab network · 10.0.0.0/24</div>
+  </section>
+  <section class="login-side">
+    <div class="login-card">
+      <div class="muted small">Administrator console</div>
+      <h1>Sign in</h1>
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="flash" role="alert">{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+      <form method="post" action="{{ url_for('auth.login') }}" autocomplete="on">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div>
+          <label for="username">Username</label>
+          <input id="username" name="username" maxlength="64" required autofocus autocomplete="username">
+        </div>
+        <div>
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="primary">Sign in</button>
+      </form>
+      <div class="login-foot">{{ icon("lock") }}Administrator access only. All sign-in attempts are recorded.</div>
+    </div>
+  </section>
 </div>
 </body>
 </html>

@@ -131,17 +131,36 @@ const SNG = (() => {
     p.className = `pill ${cls}`;
     p.lastElementChild.textContent = text;
   }
+  function setDot(id, cls, title) {
+    const d = document.getElementById(id);
+    if (d) { d.className = `sys-dot ${cls}`; d.title = title; }
+  }
   async function refreshTopbar(overview) {
     const o = overview || await api("GET", "/api/overview");
-    setPill("ctrl-pill", o.controller.connected ? "Controller: connected" : "Controller: disconnected",
-      o.controller.connected ? "good" : "critical");
-    setPill("safe-pill", o.safe_mode ? "Safe mode: ON (no enforcement)" : "Auto-enforcement: ON",
+    const c = o.controller.connected, e = o.engine && o.engine.running;
+    setPill("ctrl-pill", c ? "Controller online" : "Controller offline", c ? "good" : "critical");
+    setPill("engine-pill", e ? "Engine running" : "Engine stopped", e ? "good" : "critical");
+    setPill("safe-pill", o.safe_mode ? "Safe mode: detect only" : "Auto-enforcement on",
       o.safe_mode ? "warning" : "info");
+    setDot("side-ctrl", c ? "good" : "critical", c ? "connected" : (o.controller.error || "not connected"));
+    setDot("side-engine", e ? "good" : "critical", e ? `cycle ${o.engine.cycle}` : (o.engine && o.engine.reason) || "not running");
     return o;
   }
 
+  /* Small helpers shared by page scripts */
+  function ago(iso) {
+    if (!iso) return "—";
+    const s = Math.round((Date.now() - new Date(iso)) / 1000);
+    if (s < 5) return "just now";
+    if (s < 60) return `${s}s ago`;
+    if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+    if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+    return `${Math.floor(s / 86400)}d ago`;
+  }
+  function humanize(s) { return String(s || "").replace(/_/g, " "); }
+
   return { api, el, clear, fmtTime, fmtNum, levelPill, statusPill, emptyRow, toast, confirmAction,
-           showDetail, kv, poll, refreshTopbar };
+           showDetail, kv, poll, refreshTopbar, ago, humanize };
 })();
 
 document.addEventListener("DOMContentLoaded", () => {

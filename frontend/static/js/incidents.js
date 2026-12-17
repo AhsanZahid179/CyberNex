@@ -1,31 +1,69 @@
 "use strict";
-/* Shared incident detail view (used by the threat monitor and incident pages). */
+/* Shared incident detail view (used by the threat monitor and incident pages).
+ * The "decision trail" is built only from fields stored with the incident and its mitigations. */
 window.SNGIncident = (() => {
-  const { api, el, fmtTime, fmtNum, levelPill, kv, showDetail, toast } = SNG;
+  const { api, el, fmtTime, fmtNum, levelPill, statusPill, kv, showDetail, toast, humanize } = SNG;
+
+  function trail(i) {
+    const steps = [];
+    const unit = i.metric.endsWith("bits_per_second") ? "bit/s" : i.metric.startsWith("http") ? "req/s" : "pkt/s";
+    const label = { packets_per_second: "packet rate", bits_per_second: "bit rate",
+                    http_requests_per_second: "HTTP request rate" }[i.metric] || humanize(i.metric);
+    steps.push([`Measured ${label} `, el("strong", { text: `${fmtNum(i.observed_value, 1)} ${unit}` }),
+      ` from `, el("span", { class: "mono", text: i.source_ip }),
+      i.metric.startsWith("http") ? " (reported by the lab web server)." : " (OpenFlow flow counters on its ingress switch)."]);
+    steps.push([`Compared with the policy threshold `, el("strong", { text: `${fmtNum(i.threshold, 1)} ${unit}` }),
+      i.threat_level === "critical"
+        ? ` and found above it for ${fmtNum(i.sustained_seconds ?? 0, 1)} s of complete, contiguous measurements → `
+        : ` → above the warning level but not sustained long enough for CRITICAL → `,
+      levelPill(i.threat_level), "."]);
+    const d = i.decision;
+    const guard = i.guard ? ` Guard: ${humanize(i.guard)}.` : "";
+    const decisionText = {
+      enforce: "Decision: enforce the policy response on the switch.",
+      alert: "Decision: alert only (no enforcement for this level or response).",
+      record: "Decision: record only (monitor-only policy).",
+      none: "Decision: no action needed.",
+      duplicate: "Decision: source already restricted — no second rule.",
+      suppressed: "Decision: enforcement wanted but suppressed by a safety guard.",
+      failed: "Decision: enforce, but the switch did not confirm the rule.",
+    }[d] || `Decision: ${humanize(d)}.`;
+    steps.push([el("strong", { text: decisionText }), guard]);
+    for (const m of i.mitigations) {
+      const verified = m.rules.length && m.rules.every(r => r.verified_at);
+      const what = m.kind === "rate_limit" ? `Rate limit ${m.rate_limit_kbps} kbps` : "Drop rule";
+      const parts = [];
+      if (m.installed_at) parts.push(`installed at ${fmtTime(m.installed_at)}${verified ? ", verified by flow-table read-back" : ""}`);
+      if (m.status === "failed") parts.push(`not confirmed by the switch${m.error ? `: ${m.error}` : ""}`);
+      if (m.released_at && m.status !== "failed") parts.push(`removed at ${fmtTime(m.released_at)} (${humanize(m.release_reason)})`);
+      if (m.status === "installed") parts.push("still active");
+      steps.push([`${what} on `, el("strong", { text: m.switch || "?" }), ` (${m.origin}) — ${parts.join("; ")}.`]);
+    }
+    if (i.recovery_result) {
+      const r = String(i.recovery_result);
+      steps.push(["Outcome: ", el("strong", { text: r }), i.closed_at ? ` Closed at ${fmtTime(i.closed_at)}.` : r.endsWith(".") ? "" : "."]);
+    }
+    return el("ol", { class: "steps" }, steps.map(s => el("li", {}, s)));
+  }
 
   async function open(id) {
     try {
       const i = await api("GET", `/api/incidents/${id}`);
       const body = el("div", {}, [
+        el("div", { class: "actions" }, [levelPill(i.threat_level), statusPill(humanize(i.status), i.status === "mitigated" ? "info" : ""),
+          el("span", { class: "muted small", text: fmtTime(i.opened_at, true) })]),
         el("p", { text: i.explanation }),
+        el("h3", { text: "Decision trail" }),
+        trail(i),
+        el("hr"),
         kv([
-          ["Threat level", levelPill(i.threat_level)],
-          ["Source", i.source_ip], ["Destination", i.destination_ip || "—"],
-          ["Detected", fmtTime(i.opened_at, true)], ["Closed", fmtTime(i.closed_at, true)],
-          ["Detection method", i.detection_method], ["Metric", i.metric],
-          ["Observed rate", fmtNum(i.observed_value, 2)], ["Configured threshold", fmtNum(i.threshold, 2)],
-          ["Sustained", `${i.sustained_seconds ?? 0}s`],
+          ["Source", el("span", { class: "mono", text: i.source_ip })], ["Destination", i.destination_ip || "—"],
+          ["Detection method", humanize(i.detection_method)],
           ["Policy", i.policy ? `#${i.policy.id} ${i.policy.name}${i.policy.deleted ? " (deleted)" : ""}` : "—"],
-          ["Decision", i.decision + (i.guard ? ` (guard: ${i.guard})` : "")],
-          ["Status", i.status], ["Recovery", i.recovery_result || "—"],
+          ["Detected", fmtTime(i.opened_at, true)], ["Closed", fmtTime(i.closed_at, true)],
         ]),
-        el("h3", { text: "Enforcement" }),
-        i.mitigations.length
-          ? el("ul", { class: "list-plain" }, i.mitigations.map(m => el("li", { class: "small",
-              text: `#${m.id} ${m.kind} on ${m.switch || "?"} — ${m.status}; installed ${fmtTime(m.installed_at, true)}; ` +
-                    `released ${fmtTime(m.released_at, true)}${m.release_reason ? ` (${m.release_reason})` : ""}` +
-                    `${m.rules.length ? `; rules: ${m.rules.map(r => `cookie 0x${r.cookie} prio ${r.priority} ${r.status}`).join(", ")}` : ""}` })))
-          : el("p", { class: "muted small", text: "No enforcement action was taken for this incident." }),
+        i.mitigations.some(m => m.rules.length) ? el("p", { class: "muted small", text: "OpenFlow rules: " +
+          i.mitigations.flatMap(m => m.rules.map(r => `cookie 0x${r.cookie} prio ${r.priority} (${r.status})`)).join(", ") }) : "",
       ]);
       showDetail(`Incident #${i.id}`, body);
     } catch (e) { toast(e.message, "error"); }

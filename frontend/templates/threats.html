@@ -1,8 +1,9 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block content %}
 <div class="notice">Sources with an open WARNING or CRITICAL assessment. Rates are shown with their measurement source; HTTP request rates come from the web server, packet and bit rates from switch counters.</div>
 <section class="card">
-  <div class="card-head"><h2>Current suspicious sources</h2><span class="muted small" id="threat-updated"></span></div>
+  <div class="card-head"><h2>{{ icon("threats") }}Current suspicious sources</h2><span class="muted small" id="threat-updated"></span></div>
   <div class="table-wrap">
     <table>
       <thead><tr><th>Source</th><th>Severity</th><th class="num">Observed</th><th class="num">Threshold</th><th>Metric</th><th>Detection</th><th>Policy</th><th>Response state</th><th></th></tr></thead>

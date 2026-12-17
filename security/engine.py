@@ -204,6 +204,16 @@ class SecurityEngine:
                 acc[0] += pr.pps
                 acc[1] += pr.bps
                 acc[2] &= pr.complete
+            # One aggregate row per metric per cycle (src_ip NULL), written even when zero: it marks
+            # that a measurement happened, so the API can average per cycle instead of per stored row.
+            total_pps = sum(v[0] for v in per_src.values())
+            total_bps = sum(v[1] for v in per_src.values())
+            rows.append(TrafficStatistic(recorded_at=when, measurement_source="switch_measured", src_ip=None,
+                                         metric=Metric.PACKETS_PER_SECOND.value, value=round(total_pps, 3),
+                                         interval_seconds=sw.interval, complete=True))
+            rows.append(TrafficStatistic(recorded_at=when, measurement_source="switch_measured", src_ip=None,
+                                         metric=Metric.BITS_PER_SECOND.value, value=round(total_bps, 1),
+                                         interval_seconds=sw.interval, complete=True))
             for src, (pps, bps, complete) in per_src.items():
                 if pps <= 0 and bps <= 0:
                     continue
@@ -214,6 +224,11 @@ class SecurityEngine:
                                              metric=Metric.BITS_PER_SECOND.value, value=round(bps, 1),
                                              interval_seconds=sw.interval, complete=complete))
         if srv is not None and srv.interval:
+            server_ip = next((h.ip for h in net.HOSTS if h.role is net.HostRole.SERVER), None)
+            rows.append(TrafficStatistic(recorded_at=when, measurement_source="server_reported", src_ip=None,
+                                         dst_ip=server_ip, metric=Metric.HTTP_REQUESTS_PER_SECOND.value,
+                                         value=round(sum(srv.rps.values()), 3), interval_seconds=srv.interval,
+                                         complete=True))
             for ip, rps in srv.rps.items():
                 if rps > 0:
                     rows.append(TrafficStatistic(recorded_at=when, measurement_source="server_reported", src_ip=ip,
@@ -391,8 +406,9 @@ class SecurityEngine:
                     inc = s.get(SecurityIncident, m.incident_id)
                     if inc is not None and inc.closed_at is None:
                         inc.status = "open"
-                        inc.recovery_result = (f"Restriction on {m.source_ip} lifted at "
-                                               f"{self._now_dt().strftime('%H:%M:%S')} UTC after expiry; re-evaluating traffic.")
+                        # the removal time is on the mitigation (released_at); keep this text timezone-free
+                        inc.recovery_result = (f"Restriction on {m.source_ip} lifted after expiry; "
+                                               f"re-evaluating traffic.")
             LOG.info("mitigation %s expired and removed", m.mitigation_id)
         return released
 

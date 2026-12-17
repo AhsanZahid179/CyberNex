@@ -188,11 +188,88 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(o["recent_events"], [])
         self.assertEqual(self.client.get("/api/traffic").get_json()["series"], [])
 
-    def test_manual_mitigation_refused_until_controller_api_exists(self):
+    def test_manual_mitigation_validation_and_controller_down(self):
         self._login()
-        resp = self._api("POST", "/api/mitigations", {"source_ip": "10.0.0.66", "confirm": True})
-        self.assertEqual(resp.status_code, 503)
-        self.assertIn("manual_action_refused", self._audit_actions())
+        req = {"source_ip": "10.0.0.66", "kind": "temporary_block", "duration_seconds": 60}
+        self.assertEqual(self._api("POST", "/api/mitigations", req).status_code, 400)  # not confirmed
+        bad = [dict(req, source_ip="10.0.0.1"), dict(req, source_ip="8.8.8.8"), dict(req, duration_seconds=5),
+               dict(req, kind="drop_everything"), dict(req, kind="rate_limit"), dict(req, match="any")]
+        for body in bad:
+            resp = self._api("POST", "/api/mitigations", dict(body, confirm=True))
+            self.assertEqual(resp.status_code, 400, body)
+        # controller unreachable: recorded as failed, honestly reported
+        resp = self._api("POST", "/api/mitigations", dict(req, confirm=True))
+        self.assertEqual(resp.status_code, 502)
+        self.assertEqual(resp.get_json()["mitigation"]["status"], "failed")
+        self.assertIn("mitigation_failed", self._audit_actions())
+
+    def test_manual_mitigation_install_and_release(self):
+        from tests.test_engine import FakeClock, FakeController
+        fake = FakeController(FakeClock())
+        self.app.extensions["sentry_controller"] = fake
+        self._login()
+        resp = self._api("POST", "/api/mitigations", {"source_ip": "10.0.0.66", "kind": "rate_limit",
+                                                      "duration_seconds": 60, "rate_limit_kbps": 256, "confirm": True})
+        self.assertEqual(resp.status_code, 201, resp.get_json())
+        m = resp.get_json()
+        self.assertEqual((m["status"], m["origin"], m["switch"]), ("installed", "manual", "s1"))
+        rule = next(iter(fake.installed.values()))
+        self.assertEqual((rule["kind"], rule["kbps"], rule["hard_timeout"]), ("ratelimit", 256, 60))
+        dup = self._api("POST", "/api/mitigations", {"source_ip": "10.0.0.66", "kind": "temporary_block",
+                                                     "duration_seconds": 60, "confirm": True})
+        self.assertEqual(dup.status_code, 400)  # one active mitigation per source
+        self.assertEqual(self._api("POST", f"/api/mitigations/{m['id']}/release", {}).status_code, 400)
+        rel = self._api("POST", f"/api/mitigations/{m['id']}/release", {"confirm": True})
+        self.assertEqual(rel.get_json()["status"], "released")
+        self.assertEqual(fake.installed, {})
+        self.assertEqual(self._api("POST", f"/api/mitigations/{m['id']}/release", {"confirm": True}).status_code, 409)
+        actions = self._audit_actions()
+        self.assertIn("mitigation_installed", actions)
+        self.assertIn("mitigation_released", actions)
+
+    def test_traffic_is_averaged_per_cycle_not_summed(self):
+        from datetime import timedelta
+        from database.models import TrafficStatistic, utcnow
+        base = utcnow().replace(microsecond=0)
+        base = base - timedelta(seconds=base.second % 5 + 10)  # start of a 5 s bucket, safely in the past
+        with self.app.extensions["sentry_db"].session() as s:
+            for i in range(5):  # five 1 s cycles: tester sends 3000 pkt/s in 4 of them
+                t = base + timedelta(seconds=i)
+                s.add(TrafficStatistic(recorded_at=t, measurement_source="switch_measured", src_ip=None,
+                                       metric="packets_per_second", value=3000.0 if i else 0.0, interval_seconds=1))
+                if i:
+                    s.add(TrafficStatistic(recorded_at=t, measurement_source="switch_measured", src_ip="10.0.0.66",
+                                           metric="packets_per_second", value=3000.0, interval_seconds=1))
+        self._login()
+        data = self.client.get("/api/traffic?minutes=5&bucket=5&by=source").get_json()
+        total = next(x for x in data["series"] if x["src_ip"] is None)
+        tester = next(x for x in data["series"] if x["src_ip"] == "10.0.0.66")
+        self.assertEqual(total["points"][0]["v"], 2400.0)  # mean of 0,3000,3000,3000,3000 - not 12000
+        self.assertEqual(tester["points"][0]["v"], 2400.0)
+        self.assertEqual(tester["host_id"], "tester")
+
+    def test_every_page_renders_and_is_csp_clean(self):
+        from backend.routes.pages import PAGES
+        self._login()
+        for endpoint, url, title, _t, _s in PAGES:
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 200, url)
+            html = resp.get_data(as_text=True)
+            self.assertIn(title.replace("&", "&amp;"), html)
+            self.assertNotRegex(html, r"\sstyle=", url)  # CSP style-src 'self': no inline styles
+            self.assertNotRegex(html, r"<script>(?!</script>)|<script(?![^>]*\bsrc=)[^>]*>", url)  # no inline JS
+            self.assertNotRegex(html, r"\son[a-z]+=", url)  # no inline event handlers
+            csp = resp.headers.get("Content-Security-Policy", "")
+            self.assertIn("script-src 'self'", csp)
+        login_html = self.client.get("/login").get_data(as_text=True)  # signed in -> redirect
+        self.assertNotIn("style=", login_html)
+        self.assertEqual(self.client.get("/does-not-exist").status_code, 404)
+
+    def test_overview_reports_engine_not_running(self):
+        self._login()
+        o = self.client.get("/api/overview").get_json()
+        self.assertFalse(o["engine"]["running"])
+        self.assertEqual(o["active_mitigations"], [])
 
     def test_audit_never_stores_passwords(self):
         self._login("wrong-password-123")

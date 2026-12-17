@@ -1,47 +1,64 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block content %}
+<section class="posture" id="posture" aria-live="polite">
+  <div class="posture-ring">{{ icon("shield") }}</div>
+  <div>
+    <div class="posture-title" id="posture-title">Checking network posture…</div>
+    <div class="posture-text" id="posture-text">Reading live state from the controller, the security engine and the database.</div>
+  </div>
+  <div class="posture-facts">
+    <div><div class="n" id="pf-open">—</div><div class="l">Open threats</div></div>
+    <div><div class="n" id="pf-restricted">—</div><div class="l">Restricted</div></div>
+    <div><div class="n" id="pf-cycle">—</div><div class="l">Engine cycle</div></div>
+  </div>
+</section>
+
 <div id="ctrl-notice" class="notice warning hidden">
   <strong>SDN controller not connected.</strong>
-  Switch, host and traffic figures appear once the controller is running and reachable on the local interface.
-  Policies, incidents and audit data below are live from the database.
+  Switch, host and traffic figures appear once the controller is running. Policies, incidents and audit data are still live from the database.
 </div>
 
 <section class="grid kpis" aria-label="Key indicators">
-  <div class="card kpi"><div class="label">Network status</div><div class="value" id="k-status">—</div><div class="sub" id="k-status-sub"></div></div>
-  <div class="card kpi"><div class="label">Active switches</div><div class="value" id="k-switches">—</div><div class="sub">OpenFlow 1.3</div></div>
-  <div class="card kpi"><div class="label">Connected hosts</div><div class="value" id="k-hosts">—</div><div class="sub">learned by controller</div></div>
-  <div class="card kpi"><div class="label">Active policies</div><div class="value" id="k-policies">—</div><div class="sub">enabled</div></div>
-  <div class="card kpi"><div class="label">Incidents (24 h)</div><div class="value" id="k-incidents">—</div><div class="sub" id="k-open"></div></div>
-  <div class="card kpi"><div class="label">Restricted sources</div><div class="value" id="k-blocked">—</div><div class="sub" id="k-blocked-sub"></div></div>
+  <div class="card kpi"><span class="kpi-icon">{{ icon("switch") }}</span><div class="label">Active switches</div><div class="value" id="k-switches">—</div><div class="sub">OpenFlow 1.3</div></div>
+  <div class="card kpi tone-cyan"><span class="kpi-icon">{{ icon("host") }}</span><div class="label">Connected hosts</div><div class="value" id="k-hosts">—</div><div class="sub">learned by controller</div></div>
+  <div class="card kpi tone-violet"><span class="kpi-icon">{{ icon("policy") }}</span><div class="label">Active policies</div><div class="value" id="k-policies">—</div><div class="sub">enabled</div></div>
+  <div class="card kpi tone-warn"><span class="kpi-icon">{{ icon("alert") }}</span><div class="label">Incidents (24 h)</div><div class="value" id="k-incidents">—</div><div class="sub" id="k-open"></div></div>
+  <div class="card kpi tone-crit"><span class="kpi-icon">{{ icon("lock") }}</span><div class="label">Restricted sources</div><div class="value" id="k-blocked">—</div><div class="sub" id="k-blocked-sub"></div></div>
+  <div class="card kpi tone-good"><span class="kpi-icon">{{ icon("pulse") }}</span><div class="label">Current traffic</div><div class="value" id="k-pps">—</div><div class="sub">packets / s, switch-measured</div></div>
 </section>
 
 <section class="grid two">
   <div class="card">
-    <div class="card-head"><h2>Network traffic</h2><span class="pill">Switch-measured</span></div>
+    <div class="card-head"><h2>{{ icon("pulse") }}Network traffic by source</h2><span class="pill">Switch-measured · pkt/s</span></div>
     <div id="chart-switch"></div>
   </div>
   <div class="card">
-    <div class="card-head"><h2>HTTP request rate</h2><span class="pill">Server-reported</span></div>
+    <div class="card-head"><h2>{{ icon("host") }}HTTP request rate at web server</h2><span class="pill">Server-reported · req/s</span></div>
     <div id="chart-http"></div>
   </div>
 </section>
 
 <section class="grid side">
   <div class="card">
-    <div class="card-head"><h2>Recent security events</h2><a href="/incidents" class="small">All incidents</a></div>
+    <div class="card-head"><h2>{{ icon("incidents") }}Recent security events</h2><a href="/incidents" class="small">All incidents →</a></div>
     <ul class="timeline" id="events"></ul>
   </div>
   <div class="grid">
     <div class="card">
-      <div class="card-head"><h2>Threat distribution</h2><span class="muted small">last 24 h</span></div>
-      <div class="grid pair">
-        <div class="kpi"><div class="label"><span class="pill warning"><span class="dot"></span>WARNING</span></div><div class="value" id="k-warn">—</div></div>
-        <div class="kpi"><div class="label"><span class="pill critical"><span class="dot"></span>CRITICAL</span></div><div class="value" id="k-crit">—</div></div>
+      <div class="card-head"><h2>{{ icon("mitigations") }}Active restrictions</h2><a href="/mitigations" class="small">Manage →</a></div>
+      <ul class="health" id="active-mit"></ul>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>{{ icon("threats") }}Threat distribution</h2><span class="muted small">last 24 h</span></div>
+      <div class="dist">
+        <div class="dist-row"><span class="pill warning"><span class="dot"></span>WARNING</span><div class="bar warning"><span id="b-warn"></span></div><span class="num" id="k-warn">—</span></div>
+        <div class="dist-row"><span class="pill critical"><span class="dot"></span>CRITICAL</span><div class="bar critical"><span id="b-crit"></span></div><span class="num" id="k-crit">—</span></div>
       </div>
     </div>
     <div class="card">
-      <div class="card-head"><h2>Health indicators</h2></div>
-      <ul class="list-plain" id="health"></ul>
+      <div class="card-head"><h2>{{ icon("cpu") }}System health</h2><span class="muted small" id="updated"></span></div>
+      <ul class="health" id="health"></ul>
     </div>
   </div>
 </section>

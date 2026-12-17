@@ -1,8 +1,9 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block content %}
 <section class="grid side">
   <div class="card">
-    <div class="card-head"><h2>Audit log</h2>
+    <div class="card-head"><h2>{{ icon("incidents") }}Audit log</h2>
       <select id="a-cat" aria-label="Category">
         <option value="">All categories</option><option value="auth">Authentication</option><option value="policy">Policy</option>
         <option value="mitigation">Mitigation</option><option value="settings">Settings</option><option value="controller">Controller</option><option value="system">System</option>
@@ -14,7 +15,7 @@
     <div class="actions"><button type="button" id="more" class="small">Load older</button></div>
   </div>
   <div class="card">
-    <div class="card-head"><h2>System settings</h2></div>
+    <div class="card-head"><h2>{{ icon("audit") }}System settings</h2></div>
     <div class="notice small" id="safe-explain">Safe mode keeps detection and alerting running but stops all automated OpenFlow enforcement.</div>
     <p></p>
     <div class="actions"><span id="safe-state"></span><button type="button" id="safe-toggle">…</button></div>

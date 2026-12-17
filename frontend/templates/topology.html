@@ -1,26 +1,28 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block content %}
 <div class="notice" id="topo-source"></div>
 <section class="card topo">
-  <div class="card-head"><h2>Lab network</h2>
+  <div class="card-head"><h2>{{ icon("topology") }}Lab network</h2>
     <div class="legend">
       <span><span class="swatch sw-ctrl"></span>Controller</span>
       <span><span class="swatch sw-switch"></span>OpenFlow switch</span>
       <span><span class="swatch sw-protected"></span>Protected host</span>
       <span><span class="swatch sw-tester"></span>Test host</span>
       <span><span class="swatch sw-host"></span>Client</span>
-      <span class="muted">Dashed outline = not reported by controller</span>
+      <span><span class="swatch sw-restricted"></span>Restricted now</span>
+      <span class="muted">Dashed = not reported by controller</span>
     </div>
   </div>
   <div id="topo-svg"></div>
 </section>
 <section class="grid two">
   <div class="card">
-    <div class="card-head"><h2>Switches</h2></div>
+    <div class="card-head"><h2>{{ icon("switch") }}Switches</h2></div>
     <div class="table-wrap"><table><thead><tr><th>Name</th><th>DPID</th><th>Status</th></tr></thead><tbody id="sw-rows"></tbody></table></div>
   </div>
   <div class="card">
-    <div class="card-head"><h2>Hosts</h2></div>
+    <div class="card-head"><h2>{{ icon("host") }}Hosts</h2></div>
     <div class="table-wrap"><table><thead><tr><th>Host</th><th>IP</th><th>Switch</th><th>Role</th><th>Status</th></tr></thead><tbody id="host-rows"></tbody></table></div>
   </div>
 </section>

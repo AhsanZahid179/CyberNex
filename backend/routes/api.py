@@ -6,7 +6,7 @@ returns empty lists / nulls and the UI shows an empty state; nothing is synthesi
 """
 from __future__ import annotations
 
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from statistics import mean, pstdev
 
 from flask import Blueprint, current_app, jsonify, request
@@ -55,6 +55,28 @@ def _controller():
     return current_app.extensions["sentry_controller"].status()
 
 
+ENGINE_STALE_SECONDS = 10
+
+
+def _engine_status(s) -> dict:
+    """Security engine liveness from its heartbeat (written every cycle)."""
+    raw = settings_service.get_setting(s, "engine_status", None)
+    if not raw:
+        return {"running": False, "reason": "the security engine has not run yet"}
+    try:
+        beat = datetime.fromisoformat(raw["heartbeat"].replace("Z", "+00:00"))
+    except (KeyError, ValueError, AttributeError):
+        return {"running": False, "reason": "invalid engine heartbeat"}
+    age = (utcnow() - beat).total_seconds()
+    running = age <= ENGINE_STALE_SECONDS
+    out = {k: raw.get(k) for k in ("cycle", "controller_connected", "stats_fresh", "server_metrics",
+                                   "active_mitigations", "version")}
+    out.update(running=running, heartbeat=raw.get("heartbeat"), heartbeat_age_seconds=round(age, 1))
+    if not running:
+        out["reason"] = f"no heartbeat for {int(age)} s"
+    return out
+
+
 # --- overview ------------------------------------------------------------------------
 @bp.get("/overview")
 def overview():
@@ -67,14 +89,17 @@ def overview():
         incidents_24h = s.scalar(select(func.count()).select_from(SecurityIncident)
                                  .where(SecurityIncident.opened_at >= since))
         open_incidents = s.scalar(select(func.count()).select_from(SecurityIncident)
-                                  .where(SecurityIncident.status.in_(("open", "mitigated"))))
+                                  .where(SecurityIncident.closed_at.is_(None)))
         active_mitigations = list(s.scalars(select(MitigationAction).where(MitigationAction.status == "installed")))
         by_level = dict(s.execute(select(SecurityIncident.threat_level, func.count())
                                   .where(SecurityIncident.opened_at >= since)
                                   .group_by(SecurityIncident.threat_level)).all())
         recent = list(s.scalars(select(SecurityIncident).order_by(SecurityIncident.opened_at.desc()).limit(8)))
         safe_mode = settings_service.get_setting(s, "safe_mode", True)
+        engine = _engine_status(s)
         return jsonify({
+            "engine": engine,
+            "active_mitigations": [_mitigation_summary(m) for m in active_mitigations],
             "generated_at": _iso(utcnow()),
             "controller": {"connected": bool(ctrl.get("connected") and live is not None),
                            "error": ctrl.get("error")},
@@ -93,29 +118,56 @@ def overview():
 
 @bp.get("/traffic")
 def traffic():
-    """Time series of stored measurements, bucketed. Empty until the monitor records data."""
+    """Time series of stored measurements, averaged per bucket. Empty until the engine records data.
+
+    The engine writes, every cycle, one aggregate row per metric (src_ip NULL, written even when
+    zero) plus one row per source with non-zero traffic. A bucket's value is the mean over the
+    engine cycles in that bucket, so a 5 s bucket of a 3000 pkt/s flood reads 3000, not 15000.
+    With ?by=source the busiest sources (by peak) are returned as separate series.
+    """
     minutes = _int_arg("minutes", 10, 1, 240)
     bucket = _int_arg("bucket", 5, 1, 300)
+    by_source = request.args.get("by") == "source"
+    top = _int_arg("top", 5, 1, 12)
     since = utcnow() - timedelta(minutes=minutes)
     with _db().session() as s:
         rows = s.execute(select(TrafficStatistic.recorded_at, TrafficStatistic.measurement_source,
-                                TrafficStatistic.metric, TrafficStatistic.value)
+                                TrafficStatistic.metric, TrafficStatistic.src_ip, TrafficStatistic.value)
                          .where(TrafficStatistic.recorded_at >= since)
                          .order_by(TrafficStatistic.recorded_at)).all()
-    series: dict = {}
-    for recorded_at, source, metric, value in rows:
+    cycles: dict = {}  # (source, metric) -> {bucket: n aggregate rows}
+    totals: dict = {}  # (source, metric) -> {bucket: sum of aggregate values}
+    per_src: dict = {}  # (source, metric, ip) -> {bucket: sum}
+    for recorded_at, source, metric, src_ip, value in rows:
         if recorded_at.tzinfo is None:
             recorded_at = recorded_at.replace(tzinfo=timezone.utc)
         epoch = int(recorded_at.timestamp()) // bucket * bucket
-        key = f"{source}:{metric}"
-        series.setdefault(key, {}).setdefault(epoch, 0.0)
-        series[key][epoch] += value
-    return jsonify({
-        "bucket_seconds": bucket,
-        "series": [{"key": k, "measurement_source": k.split(":")[0], "metric": k.split(":")[1],
-                    "points": [{"t": t, "v": v} for t, v in sorted(pts.items())]}
-                   for k, pts in sorted(series.items())],
-    })
+        if src_ip is None:
+            c = cycles.setdefault((source, metric), {})
+            c[epoch] = c.get(epoch, 0) + 1
+            t = totals.setdefault((source, metric), {})
+            t[epoch] = t.get(epoch, 0.0) + value
+        elif by_source:
+            p = per_src.setdefault((source, metric, src_ip), {})
+            p[epoch] = p.get(epoch, 0.0) + value
+
+    def avg(points: dict, ncycles: dict) -> list:
+        return [{"t": t, "v": round(points.get(t, 0.0) / n, 3)} for t, n in sorted(ncycles.items()) if n]
+
+    series = [{"key": f"{src}:{metric}", "measurement_source": src, "metric": metric, "src_ip": None,
+               "points": avg(totals[(src, metric)], n)} for (src, metric), n in sorted(cycles.items())]
+    if by_source:
+        ranked = sorted(per_src.items(), key=lambda kv: -max(kv[1].values()))
+        kept: dict = {}
+        for (src, metric, ip), pts in ranked:
+            if kept.get((src, metric), 0) >= top or (src, metric) not in cycles:
+                continue
+            kept[(src, metric)] = kept.get((src, metric), 0) + 1
+            host = net.host_by_ip(ip)
+            series.append({"key": f"{src}:{metric}:{ip}", "measurement_source": src, "metric": metric,
+                           "src_ip": ip, "host_id": host.host_id if host else None,
+                           "points": avg(pts, cycles[(src, metric)])})
+    return jsonify({"bucket_seconds": bucket, "series": series})
 
 
 # --- topology --------------------------------------------------------------------------
@@ -147,7 +199,8 @@ def policy_meta():
     from intent.policy_validator import (DURATION_RANGE, METRICS, RATE_LIMIT_KBPS_RANGE, RESTRICTION_RANGE,
                                          ResponseAction)
     return jsonify({
-        "targets": [{"host_id": h.host_id, "ip": h.ip, "role": h.role.value} for h in net.HOSTS],
+        "targets": [{"host_id": h.host_id, "ip": h.ip, "role": h.role.value, "protected": bool(h.protected)}
+                    for h in net.HOSTS],
         "metrics": [{"value": m.value, "unit": i.unit, "source": i.source, "max": i.max_threshold}
                     for m, i in METRICS.items()],
         "responses": [r.value for r in ResponseAction],
@@ -243,7 +296,7 @@ def incidents():
     if status in ("open", "mitigated", "suppressed", "recovered", "closed"):
         q = q.where(SecurityIncident.status == status)
     if request.args.get("active") == "1":
-        q = q.where(SecurityIncident.status.in_(("open", "mitigated")))
+        q = q.where(SecurityIncident.closed_at.is_(None))  # includes suppressed (not enforced) threats
     text = (request.args.get("q") or "").strip()[:64]
     if text:
         q = q.where(or_(SecurityIncident.source_ip.contains(text, autoescape=True),
@@ -294,15 +347,51 @@ def mitigations():
 
 
 @bp.post("/mitigations")
-@bp.post("/mitigations/<int:mitigation_id>/release")
-def manual_mitigation(mitigation_id=None):
-    # Manual enforcement goes through the controller's typed rule API, which is built and
-    # verified against real switches in Phases 3-4. Until then, refuse honestly.
+def manual_mitigation():
+    """Administrator-requested block / rate limit. Goes through the same verified install path as
+    automatic mitigations; the switch's hard_timeout enforces the chosen duration exactly."""
+    from security import mitigation_service
+    body = _json_body()
+    if body.get("confirm") is not True:
+        return jsonify({"errors": [{"field": "confirm", "message": "manual enforcement must be confirmed"}]}), 400
+    allowed = {"source_ip", "kind", "duration_seconds", "rate_limit_kbps", "confirm"}
+    unknown = sorted(set(body) - allowed)
+    if unknown:
+        return jsonify({"errors": [{"field": k, "message": "unknown field"} for k in unknown]}), 400
+    kind = body.get("kind")
+    try:
+        mitigation_service.check_request(kind, body.get("source_ip"), body.get("duration_seconds"),
+                                         body.get("rate_limit_kbps") if kind == "rate_limit" else None)
+        m = mitigation_service.install(_db(), current_app.extensions["sentry_controller"], kind=kind,
+                                       source_ip=body["source_ip"], duration=body["duration_seconds"],
+                                       kbps=body.get("rate_limit_kbps") if kind == "rate_limit" else None,
+                                       origin="manual", admin=current_user)
+    except mitigation_service.MitigationError as exc:
+        return jsonify({"errors": [{"field": "mitigation", "message": str(exc)}]}), 400
     with _db().session() as s:
-        audit.record(s, "mitigation", "manual_action_refused", target=str(mitigation_id or "new"),
-                     details={"reason": "controller integration not available yet"})
-    return jsonify({"error": "Manual mitigation is not available yet: the controller rule API is "
-                             "implemented and verified in Phases 3-4."}), 503
+        row = s.get(MitigationAction, m.id)
+        data = _mitigation_summary(row)
+    if m.status != "installed":
+        return jsonify({"error": f"The switch did not confirm the rule: {m.error}", "mitigation": data}), 502
+    return jsonify(data), 201
+
+
+@bp.post("/mitigations/<int:mitigation_id>/release")
+def release_mitigation(mitigation_id):
+    from security import mitigation_service
+    if _json_body().get("confirm") is not True:
+        return jsonify({"errors": [{"field": "confirm", "message": "release must be confirmed"}]}), 400
+    with _db().session() as s:
+        m = s.get(MitigationAction, mitigation_id)
+        if m is None:
+            return jsonify({"error": "not found"}), 404
+    ok, err = mitigation_service.release(_db(), current_app.extensions["sentry_controller"], mitigation_id,
+                                         "manual_release", admin=current_user)
+    if not ok:
+        status = 409 if err == "mitigation is not active" else 502
+        return jsonify({"error": err}), status
+    with _db().session() as s:
+        return jsonify(_mitigation_summary(s.get(MitigationAction, mitigation_id)))
 
 
 # --- analytics -------------------------------------------------------------------------

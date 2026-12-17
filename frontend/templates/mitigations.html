@@ -1,33 +1,36 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block content %}
-<div class="notice warning" id="mit-ctrl-notice">
-  <strong>Manual controls need the controller.</strong>
-  Emergency restriction and manual release install or remove OpenFlow rules through the controller's rule API, which is built and verified against real switches in Phases 3–4. Until then these actions are refused and the refusal is audited.
+<div class="notice warning hidden" id="mit-ctrl-notice">
+  <strong>Controller not connected.</strong>
+  Manual restrictions install OpenFlow rules through the controller; requests made now are recorded as failed.
 </div>
 <section class="card">
-  <div class="card-head"><h2>Active restrictions</h2><span class="muted small">blocked and rate-limited sources</span></div>
+  <div class="card-head"><h2>{{ icon("lock") }}Active restrictions</h2><span class="muted small">OpenFlow rules currently on the switches, verified by read-back</span></div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Source</th><th>Type</th><th>Switch</th><th>Origin</th><th>Installed</th><th>Expires</th><th>Enforcement</th><th></th></tr></thead>
+      <thead><tr><th>Source</th><th>Action</th><th>Switch</th><th>Origin</th><th>Installed</th><th>Time left</th><th>Enforcement</th><th></th></tr></thead>
       <tbody id="active-rows"></tbody>
     </table>
   </div>
 </section>
 <section class="grid two">
   <div class="card">
-    <div class="card-head"><h2>Emergency restriction</h2></div>
-    <form id="emergency" class="form-grid">
-      <div><label for="e-ip">Source IP (lab host)</label><input id="e-ip" name="source_ip" maxlength="15" placeholder="10.0.0.66"></div>
-      <div><label for="e-kind">Action</label><select id="e-kind" name="kind"><option value="temporary_block">Temporary block</option><option value="rate_limit">Rate-limit</option></select></div>
-      <div><label for="e-dur">Duration (s)</label><input id="e-dur" name="duration_seconds" type="number" min="10" max="3600" value="60"></div>
-      <div class="actions"><button type="submit" class="danger">Restrict source…</button></div>
+    <div class="card-head"><h2>{{ icon("mitigations") }}Manual restriction</h2></div>
+    <form id="emergency" class="form-grid" novalidate>
+      <div><label for="e-ip">Source host</label>
+        <select id="e-ip" name="source_ip"><option value="">Loading lab hosts…</option></select></div>
+      <div><label for="e-kind">Action</label><select id="e-kind" name="kind"><option value="temporary_block">Temporary block (drop)</option><option value="rate_limit">Rate limit (OpenFlow meter)</option></select></div>
+      <div><label for="e-dur">Duration (seconds)</label><input id="e-dur" name="duration_seconds" type="number" min="10" max="3600" value="60"></div>
+      <div id="kbps-field" class="hidden"><label for="e-kbps">Rate limit (kbps)</label><input id="e-kbps" name="rate_limit_kbps" type="number" min="8" max="1000000" value="512"></div>
+      <div class="actions"><button type="submit" class="danger">{{ icon("lock") }}Restrict source…</button></div>
     </form>
-    <p class="muted small">Protected addresses (admin workstation, web server) are always refused.</p>
+    <p class="muted small">The rule is installed on the source's ingress switch, read back from the switch to verify it, and removed by the switch itself when the duration ends. Protected hosts (admin workstation, web server) are always refused.</p>
   </div>
   <div class="card">
-    <div class="card-head"><h2>Recent releases and failures</h2></div>
+    <div class="card-head"><h2>{{ icon("incidents") }}History</h2><span class="muted small">released, expired and failed</span></div>
     <div class="table-wrap">
-      <table><thead><tr><th>Source</th><th>Type</th><th>Status</th><th>Released</th><th>Reason</th></tr></thead><tbody id="recent-rows"></tbody></table>
+      <table><thead><tr><th>Source</th><th>Action</th><th>Status</th><th>Ended</th><th>Reason</th></tr></thead><tbody id="recent-rows"></tbody></table>
     </div>
   </div>
 </section>

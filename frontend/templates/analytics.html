@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block content %}
 <div class="notice" id="an-note"></div>
 <section class="grid kpis">
@@ -7,7 +8,7 @@
   <div class="card kpi"><div class="label">Rules installed / failed</div><div class="value" id="a-out">—</div><div class="sub">all time</div></div>
 </section>
 <section class="card">
-  <div class="card-head"><h2>Experiment runs</h2><button type="button" class="small" id="export" disabled>Export CSV</button></div>
+  <div class="card-head"><h2>{{ icon("analytics") }}Experiment runs</h2><button type="button" class="small" id="export" disabled>Export CSV</button></div>
   <p class="muted small">Scenario A (no defence) vs Scenario B (SENTRY-NG), and fixed-threshold vs adaptive detection, each over repeated runs. Detection latency, legitimate throughput, packet loss, recovery time and false-positive/negative rates are reported here only from recorded runs.</p>
   <div class="table-wrap">
     <table>

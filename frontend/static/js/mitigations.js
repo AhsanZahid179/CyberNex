@@ -1,53 +1,79 @@
 "use strict";
 (() => {
-  const { api, el, clear, fmtTime, statusPill, emptyRow, toast, confirmAction } = SNG;
+  const { api, el, clear, fmtTime, statusPill, emptyRow, toast, confirmAction, humanize } = SNG;
   const $ = id => document.getElementById(id);
+  const KIND = { temporary_block: "Block", rate_limit: "Rate limit" };
 
-  function remaining(iso) {
-    if (!iso) return "no expiry";
-    const s = Math.round((new Date(iso) - Date.now()) / 1000);
-    return s > 0 ? `${fmtTime(iso)} (${s}s left)` : `${fmtTime(iso)} (due)`;
+  function ttl(m) {
+    if (!m.expires_at) return el("span", { class: "muted", text: "—" });
+    const total = m.duration_seconds || 1;
+    const left = Math.max(0, Math.round((new Date(m.expires_at) - Date.now()) / 1000));
+    const bar = el("div", { class: "bar" }, el("span"));
+    bar.firstChild.style.width = `${Math.min(100, (left / total) * 100)}%`;
+    return el("div", { class: "ttl" }, [bar, el("small", { text: left ? `${left}s of ${total}s` : "expiring…" })]);
   }
 
   async function load() {
     const data = await api("GET", "/api/mitigations");
+    $("mit-ctrl-notice").classList.toggle("hidden", data.controller_connected);
     const active = clear($("active-rows"));
     if (!data.active.length) active.append(emptyRow(8, "No active restrictions", "Sources restricted automatically or manually appear here."));
     for (const m of data.active) {
       const release = el("button", { class: "small danger", type: "button", text: "Release…" });
       release.addEventListener("click", async () => {
-        if (!await confirmAction("Release restriction?", `Remove the ${m.kind.replace("_", " ")} rule for ${m.source_ip} on ${m.switch}. Traffic from this source will be forwarded again.`, "Release")) return;
-        try { await api("POST", `/api/mitigations/${m.id}/release`, { confirm: true }); toast("Released", "success"); load(); }
+        if (!await confirmAction("Release restriction?", `Remove the ${KIND[m.kind].toLowerCase()} rule for ${m.source_ip} on ${m.switch}. Traffic from this source will be forwarded again.`, "Release")) return;
+        release.disabled = true;
+        try { await api("POST", `/api/mitigations/${m.id}/release`, { confirm: true }); toast(`Released ${m.source_ip}`, "success"); }
         catch (e) { toast(e.message, "error"); }
+        load();
       });
       const verified = m.rules.length && m.rules.every(r => r.verified_at);
       active.append(el("tr", {}, [
-        el("td", { class: "mono", text: m.source_ip }), el("td", { text: m.kind.replace("_", " ") + (m.rate_limit_kbps ? ` (${m.rate_limit_kbps} kbps)` : "") }),
-        el("td", { text: m.switch || "—" }), el("td", { text: m.origin }), el("td", { text: fmtTime(m.installed_at) }),
-        el("td", { text: remaining(m.expires_at) }),
-        el("td", {}, statusPill(m.status === "installed" ? (verified ? "Verified on switch" : "Installed, unverified") : m.status,
+        el("td", { class: "mono", text: m.source_ip }),
+        el("td", {}, statusPill(KIND[m.kind] + (m.rate_limit_kbps ? ` · ${m.rate_limit_kbps} kbps` : ""), m.kind === "rate_limit" ? "warning" : "critical")),
+        el("td", { text: m.switch || "—" }), el("td", {}, el("span", { class: "tag", text: m.origin })),
+        el("td", { text: fmtTime(m.installed_at) }), el("td", {}, ttl(m)),
+        el("td", {}, statusPill(m.status === "installed" ? (verified ? "Verified on switch" : "Installed, unverified") : humanize(m.status),
           m.status === "installed" ? (verified ? "good" : "warning") : "")),
-        el("td", {}, release),
+        el("td", {}, m.status === "installed" ? release : ""),
       ]));
     }
     const recent = clear($("recent-rows"));
-    if (!data.recent.length) recent.append(emptyRow(5, "Nothing yet", ""));
+    if (!data.recent.length) recent.append(emptyRow(5, "Nothing yet", "Ended restrictions are listed here."));
     for (const m of data.recent) {
-      recent.append(el("tr", {}, [el("td", { class: "mono", text: m.source_ip }), el("td", { text: m.kind.replace("_", " ") }),
-        el("td", {}, statusPill(m.status, m.status === "failed" ? "critical" : "")), el("td", { text: fmtTime(m.released_at, true) }),
-        el("td", { class: "small", text: m.release_reason || m.error || "—" })]));
+      recent.append(el("tr", {}, [el("td", { class: "mono", text: m.source_ip }), el("td", { text: KIND[m.kind] || m.kind }),
+        el("td", {}, statusPill(humanize(m.status), m.status === "failed" ? "critical" : "")),
+        el("td", { text: fmtTime(m.released_at || m.requested_at, true) }),
+        el("td", { class: "small muted", text: humanize(m.release_reason) || m.error || "—" })]));
     }
   }
+
+  async function loadHosts() {
+    const meta = await api("GET", "/api/policies/meta");
+    const sel = clear($("e-ip"));
+    sel.append(el("option", { value: "", text: "Choose a lab host…" }));
+    for (const h of meta.targets) {
+      const prot = h.protected;
+      sel.append(el("option", { value: h.ip, disabled: prot, text: `${h.host_id} · ${h.ip}${prot ? " (protected)" : ""}` }));
+    }
+  }
+
+  $("e-kind").addEventListener("change", ev => $("kbps-field").classList.toggle("hidden", ev.target.value !== "rate_limit"));
 
   $("emergency").addEventListener("submit", async ev => {
     ev.preventDefault();
     const f = ev.target.elements;
-    const body = { source_ip: f.source_ip.value.trim(), kind: f.kind.value, duration_seconds: Number(f.duration_seconds.value), confirm: true };
-    if (!/^10\.0\.0\.\d{1,3}$/.test(body.source_ip)) { toast("Enter a lab address in 10.0.0.0/24", "error"); return; }
-    if (!await confirmAction("Restrict source?", `Install a ${body.kind.replace("_", " ")} rule for ${body.source_ip} for ${body.duration_seconds}s.`, "Restrict")) return;
-    try { await api("POST", "/api/mitigations", body); toast("Restriction requested", "success"); load(); }
+    const body = { source_ip: f.source_ip.value, kind: f.kind.value, duration_seconds: Number(f.duration_seconds.value), confirm: true };
+    if (body.kind === "rate_limit") body.rate_limit_kbps = Number(f.rate_limit_kbps.value);
+    if (!body.source_ip) { toast("Choose a lab host", "error"); return; }
+    if (!(body.duration_seconds >= 10 && body.duration_seconds <= 3600)) { toast("Duration must be 10–3600 seconds", "error"); return; }
+    const what = body.kind === "rate_limit" ? `rate limit to ${body.rate_limit_kbps} kbps` : "block (drop all IPv4)";
+    if (!await confirmAction("Restrict source?", `Install a ${what} rule for ${body.source_ip} on its ingress switch for ${body.duration_seconds} s.`, "Restrict")) return;
+    try { const m = await api("POST", "/api/mitigations", body); toast(`${KIND[m.kind]} installed on ${m.switch} and verified`, "success"); }
     catch (e) { toast(e.message, "error"); }
+    load();
   });
 
+  loadHosts().catch(e => toast(e.message, "error"));
   SNG.poll(load, 3000);
 })();

@@ -1,17 +1,20 @@
 <!DOCTYPE html>
+{% from "_icons.html" import icon %}
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Error {{ status }} · SENTRY-NG</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/sentry.css') }}">
 </head>
 <body>
-<div class="login-page">
-  <div class="card login-card">
-    <h1>Error {{ status }}</h1>
+<div class="error-page">
+  <div class="card error-card">
+    <div class="posture-ring">{{ icon("alert") }}</div>
+    <div class="error-code">{{ status }}</div>
     <p class="muted">{{ message }}</p>
-    <a href="{{ url_for('pages.dashboard') }}">Back to the dashboard</a>
+    <a href="{{ url_for('pages.dashboard') }}">← Back to the overview</a>
   </div>
 </div>
 </body>
