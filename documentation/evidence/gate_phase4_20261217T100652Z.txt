@@ -1,0 +1,42 @@
+controller: up (REST 127.0.0.1:8081, OpenFlow 127.0.0.1:6653)
+lab: up, both switches connected to the controller
+PASS  policy stored
+== A. safe mode ON (default): detect only
+engine: up
+{"sent": 23993, "errors": 0, "skipped": 0, "seconds": 8.0, "rate": 2999.0, "mode": "udp", "dst": "10.0.0.10", "target_rate": 3000.0}
+PASS  incident raised while in safe mode
+PASS  incident suppressed by safe_mode guard
+PASS  no rule installed in safe mode
+PASS  tester still reaches srv in safe mode
+== B. enforcement ON: flood from tester while client_3 browses
+safe_mode = off
+  rule on s1 after 4.08 s (flood start -> verified drop rule visible)
+PASS  drop rule for 10.0.0.66 installed on s1
+PASS  rule carries a SENTRY-NG cookie
+PASS  no rule for the legitimate client
+PASS  tester -> srv blocked while mitigated
+PASS  client_3 -> srv still served while tester blocked
+PASS  client_2 (same switch as tester) unaffected
+PASS  mitigation recorded as installed
+  flood: {"sent": 44993, "errors": 0, "skipped": 0, "seconds": 15.0, "rate": 2999.5, "mode": "udp", "dst": "10.0.0.10", "target_rate": 3000.0}
+== C. expiry and recovery
+  rule removed 21.0 s after install (policy: 20 s)
+PASS  rule removed after the restriction period
+PASS  mitigation released with reason expired
+PASS  tester reaches srv again
+PASS  incident recovered (closed after sustained normal traffic)
+  legitimate client: {"sent": 349, "errors": 0, "skipped": 0, "seconds": 70.0, "rate": 5.0, "latency_ms": {"mean": 1.19, "p50": 1.13, "p95": 2.0, "max": 12.86, "n": 349}, "mode": "http", "dst": "10.0.0.10", "target_rate": 5.0}
+PASS  legitimate client had no failed requests
+== D. protected source is never blocked
+PASS  no rule for admin workstation
+PASS  incident for admin_ws suppressed (protected_source)
+
+{"id": 3, "src": "10.0.0.1", "level": "critical", "status": "suppressed", "decision": "suppressed", "guard": "protected_source", "observed": 3014.621736773412, "opened": "2026-12-17 10:08:34.071237", "closed": "None", "explanation": "Source 10.0.0.1 stayed above the threshold for 7.0s (required 3s); latest rate 2990.8 (threshold 1000). Policy 'Protect web server (pps)' was triggered. Automatic temporary_block NOT applied: 10.0.0.1 is a protected infrastructure/admin address.", "recovery": null}
+{"id": 2, "src": "10.0.0.66", "level": "critical", "status": "recovered", "decision": "enforce", "guard": null, "observed": 3005.774411151899, "opened": "2026-12-17 10:07:28.050097", "closed": "2026-12-17 10:07:54.069800", "explanation": "Source 10.0.0.66 stayed above the threshold for 3.0s (required 3s); latest rate 3005.8 (threshold 1000). Policy 'Protect web server (pps)' was triggered. The source will be temporarily blocked for 20 seconds on switch s1. Rule installed and verified on the switch.", "recovery": "Restriction on 10.0.0.66 lifted after expiry; re-evaluating traffic. Traffic from 10.0.0.66 back within limits for 5 consecutive cycles."}
+{"id": 1, "src": "10.0.0.66", "level": "critical", "status": "closed", "decision": "suppressed", "guard": "safe_mode", "observed": 3353.108431940451, "opened": "2026-12-17 10:07:06.046941", "closed": "2026-12-17 10:07:18.059400", "explanation": "Source 10.0.0.66 stayed above the threshold for 8.0s (required 3s); latest rate 2489.9 (threshold 1000). Policy 'Protect web server (pps)' was triggered. Automatic temporary_block NOT applied: safe mode is enabled (monitoring continues, enforcement is off).", "recovery": "Traffic from 10.0.0.66 back within limits for 5 consecutive cycles."}
+{"id": 1, "incident": 2, "kind": "temporary_block", "src": "10.0.0.66", "status": "released", "duration": 20, "requested": "2026-12-17 10:07:28.055510", "installed": "2026-12-17 10:07:28.067749", "released": "2026-12-17 10:07:49.080108", "reason": "expired", "error": null}
+engine: {"heartbeat": "2026-12-17T10:08:42.073128Z", "version": "1.0", "cycle": 104, "controller_connected": true, "stats_fresh": true, "server_metrics": true, "observations": 2, "active_mitigations": 0, "detection_mode": "fixed_threshold", "safe_mode": false, "errors": []}
+RESULT: 19 passed, 0 failed
+engine: stopped
+lab: stopped
+controller: stopped

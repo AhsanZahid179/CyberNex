@@ -2,21 +2,81 @@
 
 Legend: ✅ verified · 🟡 in progress · ⏳ not started · ⛔ blocked
 
-Last updated: 2026-12-16
+Last updated: 2026-12-17
 
 ## Phase summary
 
-| Phase | Status | Notes |
+| Phase | Status | Verified by (final re-run on 2026-12-17, same code as commit 31571bf+) |
 |---|---|---|
-| 1 Environment & feasibility | 🟡 | Inspection and docs done; Linux environment install awaiting approval |
-| 2 Virtual network | ⏳ | |
-| 3 SDN controller | ⏳ | |
-| 4 Security engine | ⏳ | |
-| 5 Intent engine | ⏳ | |
-| 6 Web application | ⏳ | |
-| 7 Advanced features | ⏳ | |
-| 8 Integration & testing | ⏳ | |
-| 9 Documentation & presentation | ⏳ | |
+| 1 Environment & feasibility | ✅ | WSL2 Ubuntu 22.04 on D:, systemd, kernel OVS datapath, 3 GB RAM cap (log below) |
+| 2 Virtual network | ✅ | Mininet lab self-test (pingall 0 % loss, HTTP 200); exercised by every later gate |
+| 3 SDN controller | ✅ | `scripts/gate_phase3.sh` **30/30** — `evidence/gate_phase3_20261217T100528Z.txt` |
+| 4 Security engine | ✅ | `scripts/gate_phase4.sh` **19/19** — `evidence/gate_phase4_20261217T100652Z.txt` |
+| 5 Intent engine | ✅ | `scripts/gate_phase5.sh` **12/12** — `evidence/gate_phase5_20261217T100928Z.txt` (earlier files: the runs that found and fixed Phase 5 bugs) |
+| 6 Web application | ✅ | `scripts/gate_phase6.sh` **51/51** — `evidence/gate_phase6_20261217T101144Z.txt`; browser check 10/10 online and offline |
+| 7 Advanced features | ✅ | Adaptive baseline detection: 11 unit tests + 5/5 live detections of a sub-threshold flood (Phase 8) |
+| 8 Integration & testing | ✅ | 25 experiment runs (`experiments/results/`), resilience **18/18** (`evidence/resilience_20261217T095956Z.txt`), **100** unit tests |
+| 9 Documentation | ✅ | README, `.env.example`, this file, screenshots; presentation slides not made |
+
+## What exists (Phases 2–8)
+
+| Area | Implementation | Evidence |
+|---|---|---|
+| Lab | 2 OVS switches (s1, s2, OpenFlow 1.3, fail-mode secure), 6 hosts on 10.0.0.0/24, lab web server on web_server:80 with request counters on a 0600 Unix socket; optional tc-shaped s1–s2 trunk for experiments | gate 3 |
+| Controller | OS-Ken app: table 0 security (drop prio 2000, meter prio 1000), table 1 learning forwarding; per-source flow stats; rules installed with barrier + read-back, cookie namespace 0x53E7; REST on 127.0.0.1:8081 with bearer token; unknown DPIDs rejected | gate 3 |
+| Engine | Measures switch pps/bps per source and server HTTP rps; fixed or adaptive detection with sustained-evidence rule; decision guards (safe mode, protected hosts, lab-only sources, controller down, duplicates, flapping escalation); verified install, timed expiry with a switch hard-timeout backstop, reconciliation against the switches | gates 4–5, resilience |
+| Intents | Restricted natural-language intent → previewed policy with listed assumptions → strict validation | gate 5, unit tests |
+| Web | Flask on waitress, Argon2id, CSRF, lockout, strict CSP, SameSite=Strict sessions (30 min), 9 pages, manual block/rate-limit with confirmation, live status pills | gate 6, UI check, screenshots |
+| Experiments | `experiments/runner.py` (fresh DB per run), `experiments/resilience.py` | `experiments/results/summary.md` |
+
+## Phase 8 results (5 runs per scenario, 10 Mbit/s trunk, mean ± sd)
+
+The tester floods UDP (500-byte packets) at the web server across the trunk; client_2 makes
+10 HTTP requests/s and pings 5/s during the 20 s attack window; client_3 sends variable
+legitimate UDP (100–350 pkt/s) the whole time as a false-positive probe. Policy: 2000 pkt/s for
+3 s → block 20 s. Times are measured from the first attack packet.
+
+| Scenario | Detected | Missed | False mitigations | Detection (s) | Block installed (s) | Legit HTTP p95 (ms) | Legit ping RTT (ms) |
+|---|---|---|---|---|---|---|---|
+| A0 no attack | — | — | 0 | — | — | 1.96 ± 0.10 | 0.07 ± 0.00 |
+| A flood 4000 pkt/s, no enforcement | 5/5 | 0 | 0 | 2.31 ± 0.03 | — | 69.78 ± 0.06 | 67.45 ± 0.04 |
+| B flood 4000 pkt/s, fixed threshold | 5/5 | 0 | 0 | 2.28 ± 0.02 | 4.29 ± 0.02 | 69.27 ± 0.15 | 14.58 ± 0.05 |
+| B sub-threshold 1500 pkt/s, fixed | 0/5 | 5 | 0 | — | — | 1.77 ± 0.07 | 0.13 ± 0.01 |
+| B sub-threshold 1500 pkt/s, adaptive | 5/5 | 0 | 0 | 2.01 ± 0.47 | 4.03 ± 0.47 | 1.93 ± 0.09 | 0.12 ± 0.02 |
+
+Reading the numbers honestly:
+* Enforcement cut average legitimate ping RTT from 67 ms to 15 ms over the window. The HTTP
+  p95 stays near 69 ms in B because the 4 s before the block are congested, and p95 over a
+  20 s window includes them.
+* No legitimate request failed in any scenario: the shaped link queues rather than drops at
+  this load, so the harm of an undefended flood here is latency, not loss.
+* "Detection" is when the incident opened (a WARNING already counts if it later became
+  CRITICAL); the block follows after the policy's 3 s sustain period plus one engine cycle.
+* The fixed threshold never sees a 1500 pkt/s flood under a 2000 pkt/s policy (by design);
+  the adaptive baseline, learned from 30 s of 100 pkt/s, does, and it raised no false
+  mitigation against client_3's varying traffic in any run.
+
+## Resilience (`experiments/resilience.py`, 18/18)
+
+| Restart during an active block | Observed |
+|---|---|
+| Controller | Block stays on the switch (fail-secure); forwarding continues; after reconnect the mitigation is still tracked |
+| Engine | Mitigation picked up from the database and removed exactly on schedule (installed 09:58:44, released at 45 s) |
+| Switches (whole lab) | Rule lost with the switch; the engine records `switch_deleted`; a continuing attack is blocked again within ~5 s |
+
+The switch-restart case found a real bug (first run 17/18, `evidence/resilience_20261217T095502Z.txt`):
+the controller kept a stale registry entry and refused to block the same source again
+("source already restricted"). Fixed in commit 31571bf.
+
+## Accepted risks and limitations
+
+| Item | Why accepted / what limits it |
+|---|---|
+| Session refreshed by dashboard polling | An open dashboard tab stays signed in; the session still ends on logout or after 30 min with no open tab |
+| Session cookie not `Secure` | The app serves plain HTTP on loopback only; set `SENTRY_COOKIE_SECURE=true` behind HTTPS |
+| A local process could connect to 127.0.0.1:6653 claiming a configured DPID | OpenFlow listens on loopback only; anyone able to do this already has a local account on the lab machine |
+| Detection granularity is per source IP | Spoofed or distributed (many-source) floods are out of scope for this lab |
+| Experiments are single-machine | Absolute latencies reflect WSL2 on a laptop; comparisons between scenarios are the meaningful result |
 
 ## Phase 1 log
 
@@ -39,6 +99,12 @@ Last updated: 2026-12-16
 | 2026-12-16 | Kernel support for the lab | ✅ | `CONFIG_OPENVSWITCH=m` (`modprobe -n openvswitch` resolves to nf_conncount, nsh, openvswitch .ko), `CONFIG_NET_SCH_HTB=m`, `CONFIG_VETH=y`, `CONFIG_NET_NS=y`: the **kernel OVS datapath** should work, so no userspace fallback is needed (confirm in Phase 2) |
 | 2026-12-16 | Linux user `ahsan` (uid 1000, in `sudo`), default WSL user | ✅ | Created by the user; `/etc/wsl.conf` `[user] default=ahsan`; `whoami` → ahsan after restart |
 | — | Git, venv, repo init | ⏳ | |
+
+---
+
+*The sections below are the historical log from Phase 1 and the early build, kept as written
+at the time. Statements such as "not run against a live network yet" or "manual mitigation
+returns 503" were true then and are superseded by the results above.*
 
 ## Environment-independent logic (built early, while WSL downloads)
 
@@ -87,10 +153,10 @@ itself login-protected (it redirected via `/dashboard`).
 
 ## Open risks
 
-| Risk | Mitigation | Verify in |
+| Risk | Mitigation | Outcome |
 |---|---|---|
-| WSL2 kernel may lack `openvswitch` module | Largely resolved: the module is present (`CONFIG_OPENVSWITCH=m`). Userspace datapath stays as the fallback | Phase 2 (load it for real) |
-| Low free RAM (~0.6 GB at inspection) | Cap WSL at 3 GB; close Chrome tabs during labs and demo | Phase 1–2 |
-| C: has only 8.9 GB free | Install the distro on D: | Phase 1 |
-| OS-Ken install on Python 3.10 | Fall back to Ryu with pinned dependencies | Phase 3 |
-| Meter support in the chosen datapath | OVS queues + `set_queue` | Phase 3 |
+| WSL2 kernel may lack `openvswitch` module | Userspace datapath as fallback | ✅ resolved: kernel datapath works |
+| Low free RAM (~0.6 GB at inspection) | Cap WSL at 3 GB; close Chrome tabs during labs and demo | ✅ all gates and 25 experiment runs completed within the cap |
+| C: has only 8.9 GB free | Install the distro on D: | ✅ distro on D: |
+| OS-Ken install on Python 3.10 | Fall back to Ryu with pinned dependencies | ✅ OS-Ken 5.0.0 in `.venv-controller` |
+| Meter support in the chosen datapath | OVS queues + `set_queue` | ✅ OVS 2.17 kernel datapath meters work (rate-limit verified in gates 3, 5, 6) |
