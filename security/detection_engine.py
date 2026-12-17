@@ -13,8 +13,9 @@ is decided later by the decision engine.
 """
 from __future__ import annotations
 
+import math
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Hashable, Optional
 
@@ -118,3 +119,84 @@ class ThresholdDetector:
         for key in list(self._windows):
             if (policy_id is None or key[0] == policy_id) and (source is None or key[1] == source):
                 del self._windows[key]
+
+
+@dataclass
+class Baseline:
+    """Exponentially weighted mean and variance of one source's normal traffic for one policy."""
+    n: int = 0
+    mean: float = 0.0
+    var: float = 0.0
+
+    @property
+    def std(self) -> float:
+        return math.sqrt(max(self.var, 0.0))
+
+
+class AdaptiveDetector(ThresholdDetector):
+    """Per-source adaptive baseline on top of the fixed-threshold rules (research extension).
+
+    For each (policy, source) an EWMA mean and variance are learned from *complete* measurements
+    that the detector classified NORMAL, so attack traffic is not learned as normal. Once
+    `warmup` samples are learned, the effective threshold becomes
+
+        T_eff = min(T_policy, max(floor_ratio * T_policy, mean + k * std))
+
+    It is never above the policy threshold (the policy remains the hard limit, so the worst case
+    is the fixed detector) and never below `floor_ratio` of it (bounding false positives). The
+    sustained / complete / contiguous rules for CRITICAL are unchanged. Before warm-up, and for
+    sources never seen, the fixed policy threshold applies. Baselines live in memory: an engine
+    restart re-learns them.
+    """
+
+    METHOD = "adaptive_baseline"
+
+    def __init__(self, alpha: float = 0.1, k: float = 4.0, warmup: int = 20, floor_ratio: float = 0.5, **kw):
+        super().__init__(**kw)
+        if not (0 < alpha <= 1 and k > 0 and warmup >= 2 and 0 < floor_ratio <= 1):
+            raise ValueError("invalid adaptive detector parameters")
+        self.alpha, self.k, self.warmup, self.floor_ratio = alpha, k, warmup, floor_ratio
+        self._baselines: dict = {}
+
+    def baseline(self, policy_id: Hashable, source: str) -> Optional[Baseline]:
+        return self._baselines.get((policy_id, source))
+
+    def effective_threshold(self, policy: PolicyThreshold, source: str) -> float:
+        b = self._baselines.get((policy.policy_id, source))
+        if b is None or b.n < self.warmup:
+            return policy.threshold
+        return min(policy.threshold, max(self.floor_ratio * policy.threshold, b.mean + self.k * b.std))
+
+    def _learn(self, key, value: float) -> None:
+        b = self._baselines.setdefault(key, Baseline())
+        b.n += 1
+        a = max(self.alpha, 1.0 / b.n)  # plain average while young, EWMA afterwards
+        diff = value - b.mean
+        b.mean += a * diff
+        b.var = (1 - a) * (b.var + a * diff * diff)
+
+    def observe(self, policy: PolicyThreshold, source: str, obs: Observation) -> Assessment:
+        key = (policy.policy_id, source)
+        b = self._baselines.get(key)
+        active = b is not None and b.n >= self.warmup
+        t_eff = self.effective_threshold(policy, source)
+        a = super().observe(replace(policy, threshold=t_eff), source, obs)
+        if active:
+            note = (f" Adaptive baseline {b.mean:.1f} ± {b.std:.1f} over {b.n} samples → effective threshold "
+                    f"{t_eff:g} (policy {policy.threshold:g}, floor {self.floor_ratio * policy.threshold:g}).")
+            a = replace(a, method=self.METHOD, reason=a.reason + note)
+        else:
+            n = b.n if b else 0
+            a = replace(a, reason=a.reason + f" Adaptive baseline warming up ({n}/{self.warmup}); policy threshold applies.")
+        if obs.complete and a.state is ThreatState.NORMAL:
+            self._learn(key, obs.value)
+        return a
+
+    def forget(self, policy_id: Optional[Hashable] = None, source: Optional[str] = None) -> None:
+        """Windows follow the base rules. Baselines are dropped only when their policy changes
+        (policy_id given): after a mitigation the source's normal profile is still valid."""
+        super().forget(policy_id, source)
+        if policy_id is not None:
+            for key in list(self._baselines):
+                if key[0] == policy_id and (source is None or key[1] == source):
+                    del self._baselines[key]

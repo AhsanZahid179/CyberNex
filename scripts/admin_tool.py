@@ -2,6 +2,7 @@
 """Operator CLI for scripted demos and experiments (every change is audited as actor "cli").
 
     .venv/bin/python scripts/admin_tool.py safe-mode on|off
+    .venv/bin/python scripts/admin_tool.py detection-mode fixed_threshold|adaptive_baseline
     .venv/bin/python scripts/admin_tool.py add-policy '{"name": "...", "target": "web_server", ...}'
     .venv/bin/python scripts/admin_tool.py add-intent "Protect the web server from any host sending more than 500 packets per second for 3 seconds; block for 30 seconds"
     .venv/bin/python scripts/admin_tool.py disable-all-policies
@@ -45,6 +46,12 @@ def main(argv) -> int:
             audit.record(s, "settings", "settings_changed", actor=CliActor(),
                          details={"safe_mode": {"before": before, "after": argv[2] == "on"}})
             print(f"safe_mode = {argv[2]}")
+        elif cmd == "detection-mode" and len(argv) == 3 and argv[2] in ("fixed_threshold", "adaptive_baseline"):
+            before = settings_service.get_setting(s, "detection_mode", "fixed_threshold")
+            settings_service.set_setting(s, "detection_mode", argv[2])
+            audit.record(s, "settings", "settings_changed", actor=CliActor(),
+                         details={"detection_mode": {"before": before, "after": argv[2]}})
+            print(f"detection_mode = {argv[2]}")
         elif cmd == "add-policy" and len(argv) == 3:
             r = policy_service.create_policy(s, json.loads(argv[2]), CliActor())
             print(json.dumps(policy_service.serialize(r.policy) if r.ok else {"errors": r.errors}))

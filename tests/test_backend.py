@@ -265,6 +265,43 @@ class BackendTests(unittest.TestCase):
         self.assertNotIn("style=", login_html)
         self.assertEqual(self.client.get("/does-not-exist").status_code, 404)
 
+    def test_detection_mode_setting_needs_confirmation(self):
+        self._login()
+        self.assertEqual(self.client.get("/api/settings").get_json()["detection_mode"], "fixed_threshold")
+        self.assertEqual(self._api("PUT", "/api/settings", {"detection_mode": "adaptive_baseline"}).status_code, 400)
+        self.assertEqual(self._api("PUT", "/api/settings", {"detection_mode": "magic", "confirm": True}).status_code, 400)
+        r = self._api("PUT", "/api/settings", {"detection_mode": "adaptive_baseline", "confirm": True})
+        self.assertEqual(r.get_json()["detection_mode"], "adaptive_baseline")
+        self.assertEqual(self._api("PUT", "/api/settings", {"detection_mode": "fixed_threshold"}).status_code, 200)
+
+    def test_analytics_reads_recorded_experiments_and_skips_bad_lines(self):
+        from backend.routes import api as api_mod
+        self._login()
+        d = os.path.join(self.tmp, "exp")
+        os.makedirs(d)
+        with open(os.path.join(d, "runs.jsonl"), "w") as f:
+            f.write('{"scenario": "B_fixed_flood", "run": 1, "detected": true, "detection_s": 2.3}\n')
+            f.write("not json\n[1,2]\n")
+            f.write('{"scenario": "B_fixed_subthreshold", "run": 1, "detected": false, "detection_s": 2.2}\n')
+        with open(os.path.join(d, "summary.json"), "w") as f:
+            f.write('{"scenarios": {"B_fixed_flood": {"runs": 1}}}')
+        old = api_mod.EXPERIMENT_DIR
+        api_mod.EXPERIMENT_DIR = d
+        try:
+            a = self.client.get("/api/analytics").get_json()
+        finally:
+            api_mod.EXPERIMENT_DIR = old
+        self.assertEqual([r["scenario"] for r in a["experiments"]], ["B_fixed_flood", "B_fixed_subthreshold"])
+        self.assertIsNone(a["experiments"][1]["detection_s"])  # a warning-only flag is not a detection
+        self.assertEqual(a["experiment_summary"]["scenarios"]["B_fixed_flood"]["runs"], 1)
+        api_mod.EXPERIMENT_DIR = os.path.join(self.tmp, "missing")
+        try:
+            a = self.client.get("/api/analytics").get_json()
+        finally:
+            api_mod.EXPERIMENT_DIR = old
+        self.assertEqual(a["experiments"], [])
+        self.assertIsNone(a["experiment_summary"])
+
     @unittest.skipUnless(os.name == "posix", "POSIX file modes")
     def test_database_file_is_owner_only(self):
         mode = os.stat(os.path.join(self.tmp, "test.db")).st_mode & 0o777

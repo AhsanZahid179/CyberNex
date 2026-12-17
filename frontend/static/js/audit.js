@@ -32,6 +32,18 @@
     f.poll_interval_seconds.value = s.poll_interval_seconds;
     f.alert_cooldown_seconds.value = s.alert_cooldown_seconds;
     f.traffic_retention_hours.value = s.traffic_retention_hours;
+    const det = $("s-detect");
+    det.value = s.detection_mode || "fixed_threshold";
+    det.onchange = async () => {
+      const mode = det.value;
+      if (mode === "adaptive_baseline" && !await confirmAction("Use adaptive detection?",
+        "Effective thresholds may drop to as low as 50% of each policy threshold for sources whose traffic is far above their learned baseline. Policy thresholds remain the upper limit.",
+        "Use adaptive")) { det.value = s.detection_mode || "fixed_threshold"; return; }
+      try {
+        await api("PUT", "/api/settings", { detection_mode: mode, confirm: true });
+        toast(`Detection method: ${mode.replace("_", " ")}`, "success"); await loadSettings(); loadAudit(false);
+      } catch (e) { toast(e.message, "error"); det.value = s.detection_mode || "fixed_threshold"; }
+    };
     clear($("safe-state")).append(statusPill(s.safe_mode ? "Safe mode ON" : "Automated enforcement ON", s.safe_mode ? "warning" : "info"));
     const btn = $("safe-toggle");
     btn.textContent = s.safe_mode ? "Enable automated enforcement…" : "Turn safe mode on";

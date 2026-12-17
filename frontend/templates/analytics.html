@@ -8,11 +8,20 @@
   <div class="card kpi"><div class="label">Rules installed / failed</div><div class="value" id="a-out">—</div><div class="sub">all time</div></div>
 </section>
 <section class="card">
-  <div class="card-head"><h2>{{ icon("analytics") }}Experiment runs</h2><button type="button" class="small" id="export" disabled>Export CSV</button></div>
-  <p class="muted small">Scenario A (no defence) vs Scenario B (SENTRY-NG), and fixed-threshold vs adaptive detection, each over repeated runs. Detection latency, legitimate throughput, packet loss, recovery time and false-positive/negative rates are reported here only from recorded runs.</p>
+  <div class="card-head"><h2>{{ icon("analytics") }}Experiment summary</h2><span class="muted small" id="exp-gen"></span></div>
+  <p class="muted small">Scenario A (no enforcement) vs Scenario B (SENTRY-NG enforcing), and fixed-threshold vs adaptive detection. Mean ± standard deviation over repeated runs; times are measured from the start of the attack. The tester floods UDP towards the web server across a shaped trunk while client_2 makes HTTP requests and pings, and client_3 sends variable legitimate traffic (false-positive probe).</p>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Run</th><th>Scenario</th><th>Detector</th><th class="num">Detection (s)</th><th class="num">Mitigation (s)</th><th class="num">Recovery (s)</th><th class="num">Legit. throughput</th><th class="num">Loss</th></tr></thead>
+      <thead><tr><th>Scenario</th><th class="num">Runs</th><th class="num">Detected</th><th class="num">Missed</th><th class="num">False mitig.</th><th class="num">Detection (s)</th><th class="num">Mitigation (s)</th><th class="num">Recovery (s)</th><th class="num">Legit HTTP p95 (ms)</th><th class="num">Legit ping RTT (ms)</th><th class="num">Server rx (kbit/s)</th></tr></thead>
+      <tbody id="sum-rows"></tbody>
+    </table>
+  </div>
+</section>
+<section class="card">
+  <div class="card-head"><h2>{{ icon("analytics") }}Experiment runs</h2><button type="button" class="small" id="export" disabled>Export CSV</button></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Run</th><th>Scenario</th><th>Detector</th><th class="num">Detection (s)</th><th class="num">Mitigation (s)</th><th class="num">Recovery (s)</th><th class="num">Legit HTTP ok</th><th class="num">Legit HTTP p95 (ms)</th><th class="num">Ping loss</th></tr></thead>
       <tbody id="exp-rows"></tbody>
     </table>
   </div>

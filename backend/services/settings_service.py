@@ -12,6 +12,7 @@ EDITABLE = {
     "poll_interval_seconds": lambda v: isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 10,
     "alert_cooldown_seconds": lambda v: isinstance(v, int) and not isinstance(v, bool) and 5 <= v <= 600,
     "traffic_retention_hours": lambda v: isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 168,
+    "detection_mode": lambda v: v in ("fixed_threshold", "adaptive_baseline"),
 }
 
 

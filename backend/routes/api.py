@@ -6,6 +6,9 @@ returns empty lists / nulls and the UI shows an empty state; nothing is synthesi
 """
 from __future__ import annotations
 
+import json
+import os
+
 from datetime import datetime, timedelta, timezone
 from statistics import mean, pstdev
 
@@ -70,7 +73,7 @@ def _engine_status(s) -> dict:
     age = (utcnow() - beat).total_seconds()
     running = age <= ENGINE_STALE_SECONDS
     out = {k: raw.get(k) for k in ("cycle", "controller_connected", "stats_fresh", "server_metrics",
-                                   "active_mitigations", "version")}
+                                   "active_mitigations", "version", "detection_mode")}
     out.update(running=running, heartbeat=raw.get("heartbeat"), heartbeat_age_seconds=round(age, 1))
     if not running:
         out["reason"] = f"no heartbeat for {int(age)} s"
@@ -425,10 +428,38 @@ def analytics():
         "mitigation_latency_seconds": _stats(mitigation_latency),
         "restriction_duration_seconds": _stats(restriction_time),
         "mitigation_outcomes": outcomes,
-        "experiments": [],  # populated by the Phase 8 experiment runner
-        "notes": "Detection latency, false-positive and false-negative rates require labelled experiment "
-                 "runs and are reported only from recorded experiments.",
+        **_experiments(),
+        "notes": "Live figures come from this database. Experiment figures come from recorded runs of "
+                 "experiments/runner.py (each run on a fresh database, 10 Mbit/s trunk); nothing is estimated.",
     })
+
+
+EXPERIMENT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                              "experiments", "results")
+
+
+def _experiments() -> dict:
+    """Recorded experiment runs (fixed file paths, read-only; malformed lines are skipped)."""
+    runs, summary = [], None
+    try:
+        with open(os.path.join(EXPERIMENT_DIR, "runs.jsonl"), encoding="utf-8") as f:
+            for line in f:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(r, dict) and "scenario" in r:
+                    if not r.get("detected"):
+                        r["detection_s"] = None
+                    runs.append(r)
+    except FileNotFoundError:
+        pass
+    try:
+        with open(os.path.join(EXPERIMENT_DIR, "summary.json"), encoding="utf-8") as f:
+            summary = json.load(f)
+    except (FileNotFoundError, ValueError):
+        summary = None
+    return {"experiments": runs[-500:], "experiment_summary": summary}
 
 
 # --- audit & settings ------------------------------------------------------------------
@@ -464,6 +495,9 @@ def put_settings():
     if body.get("safe_mode") is False and confirm is not True:
         return jsonify({"errors": [{"field": "safe_mode",
                                     "message": "enabling automated enforcement must be confirmed"}]}), 400
+    if body.get("detection_mode") == "adaptive_baseline" and confirm is not True:
+        return jsonify({"errors": [{"field": "detection_mode",
+                                    "message": "adaptive detection can lower effective thresholds; confirm it"}]}), 400
     with _db().session() as s:
         before = settings_service.all_settings(s)
         try:

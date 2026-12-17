@@ -1,0 +1,316 @@
+{
+  "generated_at": "2026-12-17T09:46:13.913998+00:00",
+  "bottleneck_mbps": 10,
+  "scenarios": {
+    "A0_no_attack": {
+      "runs": 5,
+      "detected": 0,
+      "false_negatives": 0,
+      "false_positive_mitigations": 0,
+      "detection_s": {
+        "n": 0,
+        "mean": null,
+        "sd": null,
+        "min": null,
+        "max": null
+      },
+      "mitigation_s": {
+        "n": 0,
+        "mean": null,
+        "sd": null,
+        "min": null,
+        "max": null
+      },
+      "recovery_s": {
+        "n": 0,
+        "mean": null,
+        "sd": null,
+        "min": null,
+        "max": null
+      },
+      "legit_http_success_pct": {
+        "n": 5,
+        "mean": 100.0,
+        "sd": 0.0,
+        "min": 100.0,
+        "max": 100.0
+      },
+      "legit_http_p95_ms": {
+        "n": 5,
+        "mean": 1.96,
+        "sd": 0.1,
+        "min": 1.84,
+        "max": 2.1
+      },
+      "legit_ping_loss_pct": {
+        "n": 5,
+        "mean": 0.0,
+        "sd": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "legit_ping_rtt_ms": {
+        "n": 5,
+        "mean": 0.07,
+        "sd": 0.0,
+        "min": 0.07,
+        "max": 0.08
+      },
+      "server_rx_kbps": {
+        "n": 5,
+        "mean": 571.1,
+        "sd": 0.54,
+        "min": 570.2,
+        "max": 571.5
+      }
+    },
+    "A_flood_no_enforcement": {
+      "runs": 5,
+      "detected": 5,
+      "false_negatives": 0,
+      "false_positive_mitigations": 0,
+      "detection_s": {
+        "n": 5,
+        "mean": 2.31,
+        "sd": 0.03,
+        "min": 2.27,
+        "max": 2.35
+      },
+      "mitigation_s": {
+        "n": 0,
+        "mean": null,
+        "sd": null,
+        "min": null,
+        "max": null
+      },
+      "recovery_s": {
+        "n": 5,
+        "mean": 6.13,
+        "sd": 0.44,
+        "min": 5.35,
+        "max": 6.37
+      },
+      "legit_http_success_pct": {
+        "n": 5,
+        "mean": 100.0,
+        "sd": 0.0,
+        "min": 100.0,
+        "max": 100.0
+      },
+      "legit_http_p95_ms": {
+        "n": 5,
+        "mean": 69.78,
+        "sd": 0.06,
+        "min": 69.7,
+        "max": 69.87
+      },
+      "legit_ping_loss_pct": {
+        "n": 5,
+        "mean": 0.0,
+        "sd": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "legit_ping_rtt_ms": {
+        "n": 5,
+        "mean": 67.45,
+        "sd": 0.04,
+        "min": 67.387,
+        "max": 67.482
+      },
+      "server_rx_kbps": {
+        "n": 5,
+        "mean": 10505.0,
+        "sd": 6.3,
+        "min": 10499.1,
+        "max": 10514.2
+      }
+    },
+    "B_fixed_flood": {
+      "runs": 5,
+      "detected": 5,
+      "false_negatives": 0,
+      "false_positive_mitigations": 0,
+      "detection_s": {
+        "n": 5,
+        "mean": 2.28,
+        "sd": 0.02,
+        "min": 2.25,
+        "max": 2.29
+      },
+      "mitigation_s": {
+        "n": 5,
+        "mean": 4.29,
+        "sd": 0.02,
+        "min": 4.27,
+        "max": 4.31
+      },
+      "recovery_s": {
+        "n": 5,
+        "mean": 10.3,
+        "sd": 0.01,
+        "min": 10.28,
+        "max": 10.32
+      },
+      "legit_http_success_pct": {
+        "n": 5,
+        "mean": 100.0,
+        "sd": 0.0,
+        "min": 100.0,
+        "max": 100.0
+      },
+      "legit_http_p95_ms": {
+        "n": 5,
+        "mean": 69.27,
+        "sd": 0.15,
+        "min": 69.05,
+        "max": 69.42
+      },
+      "legit_ping_loss_pct": {
+        "n": 5,
+        "mean": 0.0,
+        "sd": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "legit_ping_rtt_ms": {
+        "n": 5,
+        "mean": 14.58,
+        "sd": 0.05,
+        "min": 14.512,
+        "max": 14.643
+      },
+      "server_rx_kbps": {
+        "n": 5,
+        "mean": 2681.14,
+        "sd": 12.9,
+        "min": 2665.1,
+        "max": 2699.8
+      }
+    },
+    "B_fixed_subthreshold": {
+      "runs": 5,
+      "detected": 0,
+      "false_negatives": 5,
+      "false_positive_mitigations": 0,
+      "detection_s": {
+        "n": 0,
+        "mean": null,
+        "sd": null,
+        "min": null,
+        "max": null
+      },
+      "mitigation_s": {
+        "n": 0,
+        "mean": null,
+        "sd": null,
+        "min": null,
+        "max": null
+      },
+      "recovery_s": {
+        "n": 0,
+        "mean": null,
+        "sd": null,
+        "min": null,
+        "max": null
+      },
+      "legit_http_success_pct": {
+        "n": 5,
+        "mean": 100.0,
+        "sd": 0.0,
+        "min": 100.0,
+        "max": 100.0
+      },
+      "legit_http_p95_ms": {
+        "n": 5,
+        "mean": 1.77,
+        "sd": 0.07,
+        "min": 1.68,
+        "max": 1.84
+      },
+      "legit_ping_loss_pct": {
+        "n": 5,
+        "mean": 0.0,
+        "sd": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "legit_ping_rtt_ms": {
+        "n": 5,
+        "mean": 0.13,
+        "sd": 0.01,
+        "min": 0.11,
+        "max": 0.14
+      },
+      "server_rx_kbps": {
+        "n": 5,
+        "mean": 6748.98,
+        "sd": 3.99,
+        "min": 6745.6,
+        "max": 6753.9
+      }
+    },
+    "B_adaptive_subthreshold": {
+      "runs": 5,
+      "detected": 5,
+      "false_negatives": 0,
+      "false_positive_mitigations": 0,
+      "detection_s": {
+        "n": 5,
+        "mean": 2.01,
+        "sd": 0.47,
+        "min": 1.17,
+        "max": 2.24
+      },
+      "mitigation_s": {
+        "n": 5,
+        "mean": 4.03,
+        "sd": 0.47,
+        "min": 3.19,
+        "max": 4.26
+      },
+      "recovery_s": {
+        "n": 5,
+        "mean": 10.03,
+        "sd": 0.48,
+        "min": 9.17,
+        "max": 10.26
+      },
+      "legit_http_success_pct": {
+        "n": 5,
+        "mean": 100.0,
+        "sd": 0.0,
+        "min": 100.0,
+        "max": 100.0
+      },
+      "legit_http_p95_ms": {
+        "n": 5,
+        "mean": 1.93,
+        "sd": 0.09,
+        "min": 1.85,
+        "max": 2.05
+      },
+      "legit_ping_loss_pct": {
+        "n": 5,
+        "mean": 0.0,
+        "sd": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "legit_ping_rtt_ms": {
+        "n": 5,
+        "mean": 0.12,
+        "sd": 0.02,
+        "min": 0.101,
+        "max": 0.155
+      },
+      "server_rx_kbps": {
+        "n": 5,
+        "mean": 1849.64,
+        "sd": 144.28,
+        "min": 1591.6,
+        "max": 1917.7
+      }
+    }
+  }
+}

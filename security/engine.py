@@ -35,7 +35,8 @@ from intent.policy_validator import METRICS, Metric, ResponseAction
 from network import network_config as net
 from security import mitigation_service
 from security.decision_engine import DecisionAction, DecisionEngine, EngineContext
-from security.detection_engine import Observation, PolicyThreshold, ThreatState, ThresholdDetector
+from security.detection_engine import (AdaptiveDetector, Observation, PolicyThreshold, ThreatState,
+                                       ThresholdDetector)
 from security.measurement import TrafficMeter
 from security.recovery import ActiveMitigation, MitigationKind, MitigationRegistry, Origin
 
@@ -78,6 +79,7 @@ class SecurityEngine:
         self.mono = mono  # monotonic clock: freshness of controller statistics
         self.meter = TrafficMeter()
         self.detector = ThresholdDetector()
+        self.detection_mode = "fixed_threshold"  # system setting `detection_mode` switches it per cycle
         self.registry = MitigationRegistry()
         self.decisions = DecisionEngine(self.registry)
         self.cycle = 0
@@ -106,6 +108,7 @@ class SecurityEngine:
             versions = {p.id: p.version for p in s.scalars(select(SecurityPolicy))}
         self.decisions.alert_cooldown_seconds = float(settings.get("alert_cooldown_seconds", 30))
         safe_mode = bool(settings.get("safe_mode", True))
+        self._select_detector(settings.get("detection_mode", "fixed_threshold"))
         self._forget_changed_policies(versions)
 
         stats = self.client.stats()
@@ -499,6 +502,7 @@ class SecurityEngine:
                "cycle": self.cycle, "controller_connected": report.controller_connected,
                "stats_fresh": report.stats_fresh, "server_metrics": report.server_metrics,
                "observations": report.observations, "active_mitigations": len(self.registry.active()),
+               "detection_mode": self.detection_mode,
                "safe_mode": safe_mode, "errors": report.errors[:3]}
         with self.db.session() as s:
             row = s.get(SystemSetting, "engine_status")
@@ -506,6 +510,14 @@ class SecurityEngine:
                 s.add(SystemSetting(key="engine_status", value=json.dumps(doc)))
             else:
                 row.value = json.dumps(doc)
+
+    def _select_detector(self, mode: str) -> None:
+        mode = mode if mode in ("fixed_threshold", "adaptive_baseline") else "fixed_threshold"
+        if mode == self.detection_mode:
+            return
+        self.detector = AdaptiveDetector() if mode == "adaptive_baseline" else ThresholdDetector()
+        LOG.info("detection mode: %s", mode)
+        self.detection_mode = mode
 
     def _forget_changed_policies(self, versions: dict) -> None:
         for pid, version in versions.items():

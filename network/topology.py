@@ -26,6 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from mininet.clean import cleanup  # noqa: E402
+from mininet.link import TCLink  # noqa: E402
 from mininet.log import info, setLogLevel  # noqa: E402
 from mininet.net import Mininet  # noqa: E402
 from mininet.node import OVSSwitch, RemoteController  # noqa: E402
@@ -37,15 +38,21 @@ RUNTIME_DIR = os.path.join(ROOT, "runtime")
 LAB_STATE = os.path.join(RUNTIME_DIR, "lab.json")
 METRICS_SOCKET = os.path.join(RUNTIME_DIR, "web_metrics.sock")
 WEB_SERVER = os.path.join(ROOT, "network", "lab_web_server.py")
+BOTTLENECK_MBPS = 0.0  # set from --bottleneck
 
 
 class SentryTopo(Topo):
-    def build(self, standalone: bool = False):
+    def build(self, standalone: bool = False, bottleneck_mbps: float = 0.0):
         fail_mode = "standalone" if standalone else "secure"
         for s in net.SWITCHES:
             self.addSwitch(s.name, dpid=f"{s.dpid:016x}", protocols="OpenFlow13", failMode=fail_mode)
         for a, b in net.SWITCH_LINKS:
-            self.addLink(a, b)
+            if bottleneck_mbps > 0:
+                # experiments: a constrained uplink between the switches (tc HTB shaping), so an
+                # undefended flood measurably harms legitimate traffic that crosses it
+                self.addLink(a, b, cls=TCLink, bw=bottleneck_mbps, max_queue_size=200)
+            else:
+                self.addLink(a, b)
         for h in net.HOSTS:
             self.addHost(h.mn_name, ip=f"{h.ip}/{net.LAB_SUBNET.prefixlen}", mac=h.mac)
             self.addLink(h.mn_name, h.switch)
@@ -59,11 +66,11 @@ def _owner_ids():
         return os.getuid(), os.getgid()
 
 
-def build(standalone: bool, controller_ip: str, controller_port: int) -> Mininet:
+def build(standalone: bool, controller_ip: str, controller_port: int, bottleneck_mbps: float = 0.0) -> Mininet:
     problems = net.validate_topology()
     if problems:
         raise SystemExit("topology invalid: " + "; ".join(problems))
-    mn = Mininet(topo=SentryTopo(standalone=standalone), switch=OVSSwitch, controller=None,
+    mn = Mininet(topo=SentryTopo(standalone=standalone, bottleneck_mbps=bottleneck_mbps), switch=OVSSwitch, controller=None,
                  autoSetMacs=False, autoStaticArp=False, build=False, waitConnected=False)
     if not standalone:
         mn.addController("c0", controller=RemoteController, ip=controller_ip, port=controller_port)
@@ -95,6 +102,7 @@ def write_state(mn: Mininet, standalone: bool, web_proc) -> None:
     state = {
         "started_at": time.time(),
         "mode": "standalone" if standalone else "controller",
+        "bottleneck_mbps": BOTTLENECK_MBPS,
         "hosts": {h.host_id: {"mn_name": h.mn_name, "pid": mn.get(h.mn_name).pid, "ip": h.ip}
                   for h in net.HOSTS},
         "switches": {s.name: {"dpid": f"{s.dpid:016x}"} for s in net.SWITCHES},
@@ -130,7 +138,11 @@ def main() -> int:
     parser.add_argument("--selftest", action="store_true", help="run reachability checks and exit")
     parser.add_argument("--wait-connected", type=float, default=15.0,
                         help="seconds to wait for switches to connect to the controller")
+    parser.add_argument("--bottleneck", type=float, default=0.0, metavar="MBPS",
+                        help="shape the switch-to-switch link to MBPS (experiments); 0 = unshaped")
     args = parser.parse_args()
+    if not 0 <= args.bottleneck <= 1000:
+        parser.error("--bottleneck must be between 0 and 1000 Mbit/s")
 
     if os.geteuid() != 0:
         print("must run as root (sudo)", file=sys.stderr)
@@ -141,7 +153,9 @@ def main() -> int:
     os.chown(RUNTIME_DIR, uid, gid)
     cleanup()  # remove leftovers of a previous crashed run
 
-    mn = build(args.standalone, args.controller_ip, args.controller_port)
+    global BOTTLENECK_MBPS
+    BOTTLENECK_MBPS = args.bottleneck
+    mn = build(args.standalone, args.controller_ip, args.controller_port, args.bottleneck)
     stop = threading.Event()
     web_proc = None
     try:

@@ -20,6 +20,7 @@ DEFAULT_SETTINGS = {
     "poll_interval_seconds": 1,
     "alert_cooldown_seconds": 30,
     "traffic_retention_hours": 24,
+    "detection_mode": "fixed_threshold",  # or "adaptive_baseline" (research extension)
 }
 
 

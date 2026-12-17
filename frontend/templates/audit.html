@@ -20,6 +20,13 @@
     <p></p>
     <div class="actions"><span id="safe-state"></span><button type="button" id="safe-toggle">…</button></div>
     <hr class="muted">
+    <label for="s-detect">Detection method</label>
+    <select id="s-detect">
+      <option value="fixed_threshold">Fixed threshold (the policy value)</option>
+      <option value="adaptive_baseline">Adaptive baseline per source (research)</option>
+    </select>
+    <p class="muted small">Adaptive learns each source's normal rate from complete, normal measurements. Effective threshold = min(policy, max(50% of policy, mean + 4σ)); it is never higher than the policy threshold. Uses the policy threshold until 20 samples are learned.</p>
+    <hr class="muted">
     <form id="settings" class="form-grid">
       <div><label for="s-poll">Statistics poll interval (s)</label><input id="s-poll" name="poll_interval_seconds" type="number" min="1" max="10"></div>
       <div><label for="s-cool">Alert cooldown (s)</label><input id="s-cool" name="alert_cooldown_seconds" type="number" min="5" max="600"></div>

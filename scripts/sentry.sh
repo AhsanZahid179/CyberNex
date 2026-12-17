@@ -57,8 +57,9 @@ start_one() {
       wait_for 15 api_up && echo "controller: up (REST 127.0.0.1:8081, OpenFlow 127.0.0.1:6653)" \
         || { echo "controller: FAILED to start, see $LOGS/controller.log"; return 1; } ;;
     lab)
+      # SENTRY_LAB_BOTTLENECK_MBPS (experiments): shape the s1-s2 trunk
       SUDO_UID=$(id -u "$OWNER") SUDO_GID=$(id -g "$OWNER") setsid python3 network/topology.py \
-        >> "$LOGS/lab.log" 2>&1 < /dev/null &
+        --bottleneck "${SENTRY_LAB_BOTTLENECK_MBPS:-0}" >> "$LOGS/lab.log" 2>&1 < /dev/null &
       echo $! > "$(pidfile lab)"
       wait_for 40 test -f "$RUN/lab.json" || { echo "lab: FAILED to start, see $LOGS/lab.log"; return 1; }
       if running controller; then
