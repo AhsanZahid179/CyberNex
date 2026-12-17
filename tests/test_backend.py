@@ -265,6 +265,11 @@ class BackendTests(unittest.TestCase):
         self.assertNotIn("style=", login_html)
         self.assertEqual(self.client.get("/does-not-exist").status_code, 404)
 
+    @unittest.skipUnless(os.name == "posix", "POSIX file modes")
+    def test_database_file_is_owner_only(self):
+        mode = os.stat(os.path.join(self.tmp, "test.db")).st_mode & 0o777
+        self.assertEqual(mode, 0o600)
+
     def test_overview_reports_engine_not_running(self):
         self._login()
         o = self.client.get("/api/overview").get_json()

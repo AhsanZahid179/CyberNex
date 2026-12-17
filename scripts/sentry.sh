@@ -7,12 +7,13 @@
 #
 # Logs: runtime/logs/<component>.log     PIDs: runtime/<component>.pid
 set -u
+umask 077  # databases, logs, pid files and lab state are owner-only
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
 OWNER=${SENTRY_OWNER:-${SUDO_USER:-$(stat -c %U "$ROOT")}}
 RUN=$ROOT/runtime
 LOGS=$RUN/logs
-mkdir -p "$LOGS"; chown "$OWNER": "$RUN" "$LOGS"
+mkdir -p "$LOGS"; chown "$OWNER": "$RUN" "$LOGS"; chmod 700 "$RUN" "$LOGS"
 
 if [ "$(id -u)" -ne 0 ]; then echo "run with sudo" >&2; exit 2; fi
 
