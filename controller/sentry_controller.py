@@ -346,9 +346,13 @@ class SentryController(app_manager.OSKenApp):
         rule_id = R.rule_id_from_cookie(msg.cookie)
         with self.lock:
             rule = self.rules.get(rule_id)
-            if reason != "deleted" and rule is not None:
+            # Any removal of an installed rule ends it: timeouts, our own delete (remove_rule also
+            # pops it; popping twice is harmless) and deletes we did not make, e.g. a switch reset.
+            # Keeping a stale entry would refuse every later restriction of that source.
+            if rule is not None and rule.get("state") == "installed":
                 self.rules.pop(rule_id, None)
-                self._free_meter(msg.datapath, rule_id)
+                live = self.datapaths.get(msg.datapath.id) is msg.datapath
+                self._free_meter(msg.datapath if live else None, rule_id)
             self.flow_removed_log.append({"rule_id": rule_id, "cookie": R.cookie_hex(msg.cookie),
                                           "dpid": f"{msg.datapath.id:016x}", "reason": reason,
                                           "packets": msg.packet_count, "at": time.time()})
@@ -398,8 +402,31 @@ class SentryController(app_manager.OSKenApp):
             p, ofp = dp.ofproto_parser, dp.ofproto
             self._send(dp, p.OFPMeterMod(dp, command=ofp.OFPMC_DELETE, flags=0, meter_id=mid, bands=[]))
 
+    def _prune_if_gone(self, source_ip: str) -> None:
+        """Drop a registry entry for source_ip whose rule is verifiably no longer on its switch
+        (e.g. the switch was reset and the flow-removed message never arrived)."""
+        with self.lock:
+            stale = [dict(r) for r in self.rules.values()
+                     if r["source_ip"] == source_ip and r.get("state") == "installed"
+                     and time.time() - r.get("installed_at", 0) > 2]
+        for r in stale:
+            dpid = int(r["dpid"], 16)
+            with self.lock:
+                dp = self.datapaths.get(dpid)
+            if dp is None:
+                continue  # cannot verify; keep the entry
+            found, err = self._dump_managed(dp, int(r["cookie"], 16))
+            if err is None and not found:
+                with self.lock:
+                    if self.rules.get(r["rule_id"], {}).get("state") == "installed":
+                        self.rules.pop(r["rule_id"], None)
+                        self._free_meter(dp, r["rule_id"])
+                LOG.warning("rule %s for %s was no longer on %s; registry entry dropped",
+                            r["rule_id"], source_ip, r["switch"])
+
     def install_rule(self, req: R.RuleRequest) -> tuple:
         """Install, barrier, read back. Returns (http_status, body)."""
+        self._prune_if_gone(req.source_ip)
         with self.lock:
             dp = self.datapaths.get(req.dpid)
             if dp is None:

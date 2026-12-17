@@ -1,0 +1,26 @@
+[09:53:14] controller: up (REST 127.0.0.1:8081, OpenFlow 127.0.0.1:6653)
+[09:53:16] lab: up, both switches connected to the controller
+[09:53:18] engine: up
+[09:53:22] PASS  baseline: client_2 reaches web server  
+[09:53:22] --- 1. controller restart during an active block
+[09:53:27] PASS  attack blocked before restart  mitigation 1
+[09:53:31] PASS  controller down: block still on switch (fail-secure)  
+[09:53:32] PASS  controller down: legit forwarding continues  
+[09:53:33] PASS  controller down: tester still blocked  
+[09:53:38] PASS  controller back: switches reconnected  [{"name": "s1", "dpid": "0000000000000001", "connected": true, "connected_at": 1797501218.1876652, "disconnected_at": null, "meter_features": {"max_meter": 200000, "band_types": 2, "capabilities": 15,
+[09:53:50] PASS  controller back: mitigation still tracked and on switch  mitigations=[{'id': 1, 'status': 'installed', 'release_reason': None, 'installed_at': '2026-12-17 09:53:27.235649', 'released_at': None}]
+[09:53:51] PASS  controller back: legit forwarding  
+[09:53:51] --- 2. engine restart during an active block
+[09:53:51] PASS  block active before engine restart  [{'id': 1, 'status': 'installed', 'release_reason': None, 'installed_at': '2026-12-17 09:53:27.235649', 'released_at': None}]
+[09:53:57] PASS  engine down: block still enforced on switch  
+[09:54:04] PASS  engine back: same mitigation still active  [{'id': 1, 'status': 'installed', 'release_reason': None, 'installed_at': '2026-12-17 09:53:27.235649', 'released_at': None}]
+[09:54:13] PASS  engine back: mitigation expired and removed on schedule  [{'id': 1, 'status': 'released', 'release_reason': 'expired', 'installed_at': '2026-12-17 09:53:27.235649', 'released_at': '2026-12-17 09:54:12.552687'}]
+[09:54:13] PASS  after expiry: tester reachable again  
+[09:54:13] --- 3. switch (lab) restart during an active block
+[09:54:18] PASS  block active before lab restart  
+[09:54:27] lab: up, both switches connected to the controller
+[09:54:30] PASS  lab back: block gone with the switch state  
+[09:54:31] PASS  lab back: legit forwarding restored  
+[09:54:31] PASS  engine recorded the lost rule  [{'id': 2, 'status': 'released', 'release_reason': 'switch_deleted', 'installed_at': '2026-12-17 09:54:18.550893', 'released_at': '2026-12-17 09:54:27.548935'}]
+[09:54:56] FAIL  continuing attack detected and blocked again after lab restart  None
+[09:55:02] RESULT: 17/18 passed
