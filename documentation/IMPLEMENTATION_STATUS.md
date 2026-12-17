@@ -15,7 +15,7 @@ Last updated: 2026-12-17
 | 5 Intent engine | ✅ | `scripts/gate_phase5.sh` **12/12** — `evidence/gate_phase5_20261217T100928Z.txt` (earlier files: the runs that found and fixed Phase 5 bugs) |
 | 6 Web application | ✅ | `scripts/gate_phase6.sh` **51/51** — `evidence/gate_phase6_20261217T101144Z.txt`; browser check 10/10 online and offline |
 | 7 Advanced features | ✅ | Adaptive baseline detection: 11 unit tests + 5/5 live detections of a sub-threshold flood (Phase 8) |
-| 8 Integration & testing | ✅ | 25 experiment runs (`experiments/results/`), resilience **18/18** (`evidence/resilience_20261217T095956Z.txt`), **100** unit tests |
+| 8 Integration & testing | ✅ | 25 experiment runs (`experiments/results/`), resilience **18/18** (`evidence/resilience_20261217T095956Z.txt`), **107** unit tests, browser check 39/39 (incl. inactivity sign-out) |
 | 9 Documentation | ✅ | README, `.env.example`, this file, screenshots; presentation slides not made |
 
 ## What exists (Phases 2–8)
