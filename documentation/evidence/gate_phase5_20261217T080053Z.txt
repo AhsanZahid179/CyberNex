@@ -1,0 +1,30 @@
+controller: up (REST 127.0.0.1:8081, OpenFlow 127.0.0.1:6653)
+lab: up, both switches connected to the controller
+== intents
+  "Protect the university web server. If any host sends more than 50 HTTP requests per second for 3 seconds, block it for 25 seconds."
+{"policy": {"name": "web_server HTTP flood guard", "target": "web_server", "metric": "http_requests_per_second", "threshold": 50, "duration_seconds": 3, "response": "temporary_block", "block_duration_seconds": 25, "rate_limit_kbps": null, "warning_ratio": 0.8, "enabled": true, "id": 1, "origin": "intent", "intent_text": "Protect the university web server. If any host sends more than 50 HTTP requests per second for 3 seconds, block it for 25 seconds.", "version": 1, "created_at": "2026-12-17T08:00:58.947460+00:00", "updated_at": "2026-12-17T08:00:58.947463+00:00"}, "errors": [], "assumptions": []}
+  "Protect the web server: if a host sends more than 2000 packets per second for 3 seconds, rate-limit it to 500 kbps for 25 seconds."
+{"policy": {"name": "web_server packet rate guard", "target": "web_server", "metric": "packets_per_second", "threshold": 2000, "duration_seconds": 3, "response": "rate_limit", "block_duration_seconds": 25, "rate_limit_kbps": 500, "warning_ratio": 0.8, "enabled": true, "id": 2, "origin": "intent", "intent_text": "Protect the web server: if a host sends more than 2000 packets per second for 3 seconds, rate-limit it to 500 kbps for 25 seconds.", "version": 1, "created_at": "2026-12-17T08:00:59.460921+00:00", "updated_at": "2026-12-17T08:00:59.460925+00:00"}, "errors": [], "assumptions": []}
+PASS  two intent policies stored
+PASS  ambiguous intent rejected (no threshold)
+PASS  conflicting intent rejected (same target+metric)
+PASS  protected target cannot be the restricted source
+engine: up
+== HTTP flood from tester (server-reported metric)
+PASS  HTTP flood triggers a block of 10.0.0.66 on s1
+PASS  incident metric is http_requests_per_second
+PASS  the packet-rate policy did not fire for the HTTP flood (no meter)
+  http flood: {"sent": 1046, "errors": 13, "seconds": 29.37, "rate": 35.6, "mode": "http", "dst": "10.0.0.10", "target_rate": 200.0}
+  legit:      {"sent": 224, "errors": 0, "seconds": 45.0, "rate": 5.0, "mode": "http", "dst": "10.0.0.10", "target_rate": 5.0}
+PASS  legitimate client unaffected during HTTP flood
+== UDP flood from client_4 (switch-measured metric -> rate limit on s2)
+PASS  meter rule for 10.0.0.4 installed on s2
+  OFPST_METER_CONFIG reply (OF1.3) (xid=0x2):
+  meter=1 kbps burst bands=
+  type=drop rate=500 burst_size=50
+  forwarded after the meter: ~9955 kbps (offered ~9600 kbps, limit 500)
+FAIL  meter holds client_4 near 500 kbps (< 750)
+PASS  client_4 is limited, not blocked (still reaches srv)
+engine: stopped
+lab: stopped
+controller: stopped

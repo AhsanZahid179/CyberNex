@@ -3,6 +3,8 @@
 # Starts the controller (as the invoking user) and the lab, runs the checks, tears both down.
 set -u
 cd "$(dirname "$0")/.."
+mkdir -p documentation/evidence
+exec > >(tee "documentation/evidence/gate_phase3_$(date -u +%Y%m%dT%H%M%SZ).txt") 2>&1
 ROOT=$(pwd)
 OWNER=${SUDO_USER:-ahsan}
 LOGDIR=$ROOT/runtime/logs; mkdir -p $LOGDIR; chown $OWNER: $ROOT/runtime $LOGDIR

@@ -3,6 +3,8 @@
 # Uses a fresh database (runtime/gate4.db) so the demo database is not touched.
 set -u
 cd "$(dirname "$0")/.."
+mkdir -p documentation/evidence
+exec > >(tee "documentation/evidence/gate_phase4_$(date -u +%Y%m%dT%H%M%SZ).txt") 2>&1
 OWNER=${SUDO_USER:-ahsan}
 export SENTRY_DB_PATH=$(pwd)/runtime/gate4.db
 rm -f "$SENTRY_DB_PATH" "$SENTRY_DB_PATH"-wal "$SENTRY_DB_PATH"-shm

@@ -55,6 +55,12 @@ class Handler(BaseHTTPRequestHandler):
     sys_version = ""
     protocol_version = "HTTP/1.1"
 
+    def setup(self):
+        super().setup()
+        # Headers and body are written separately; without NODELAY, Nagle + delayed ACK stall
+        # every keep-alive response by ~40 ms (capping a client at ~23 requests/s).
+        self.request.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+
     def do_GET(self):  # noqa: N802
         _count(self.client_address[0])
         self.send_response(200)

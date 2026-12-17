@@ -1,0 +1,16 @@
+controller: up (REST 127.0.0.1:8081, OpenFlow 127.0.0.1:6653)
+lab: up, both switches connected to the controller
+== intents
+  "Protect the university web server. If any host sends more than 50 HTTP requests per second for 3 seconds, block it for 25 seconds."
+{"policy": {"name": "web_server HTTP flood guard", "target": "web_server", "metric": "http_requests_per_second", "threshold": 50, "duration_seconds": 3, "response": "temporary_block", "block_duration_seconds": 25, "rate_limit_kbps": null, "warning_ratio": 0.8, "enabled": true, "id": 1, "origin": "intent", "intent_text": "Protect the university web server. If any host sends more than 50 HTTP requests per second for 3 seconds, block it for 25 seconds.", "version": 1, "created_at": "2026-12-17T07:46:45.462838+00:00", "updated_at": "2026-12-17T07:46:45.462842+00:00"}, "errors": [], "assumptions": []}
+  "Protect the web server: if a host sends more than 2000 packets per second for 3 seconds, rate-limit it to 500 kbps for 25 seconds."
+{"policy": {"name": "web_server packet rate guard", "target": "web_server", "metric": "packets_per_second", "threshold": 2000, "duration_seconds": 3, "response": "rate_limit", "block_duration_seconds": 25, "rate_limit_kbps": 500, "warning_ratio": 0.8, "enabled": true, "id": 2, "origin": "intent", "intent_text": "Protect the web server: if a host sends more than 2000 packets per second for 3 seconds, rate-limit it to 500 kbps for 25 seconds.", "version": 1, "created_at": "2026-12-17T07:46:45.906145+00:00", "updated_at": "2026-12-17T07:46:45.906157+00:00"}, "errors": [], "assumptions": []}
+PASS  two intent policies stored
+PASS  ambiguous intent rejected (no threshold)
+PASS  conflicting intent rejected (same target+metric)
+PASS  protected target cannot be the restricted source
+engine: up
+== HTTP flood from tester (server-reported metric)
+FAIL  HTTP flood triggers a block of 10.0.0.66 on s1
+FAIL  incident metric is http_requests_per_second
+PASS  the packet-rate policy did not fire for the HTTP flood (no meter)

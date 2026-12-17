@@ -38,15 +38,20 @@ def paced(rate: float, seconds: float, action) -> dict:
     """Call action() `rate` times per second for `seconds`, in small batches to stay accurate."""
     start = time.perf_counter()
     end = start + seconds
-    sent = errors = 0
+    sent = errors = skipped = 0
     while True:
         now = time.perf_counter()
         if now >= end:
             break
-        due = int((now - start) * rate) - sent
+        due = int((now - start) * rate) - sent - skipped
         if due <= 0:
             time.sleep(min(0.002, end - now))
             continue
+        if due > max(1.0, rate * 0.5):
+            # More than half a second behind (e.g. requests were timing out while blocked):
+            # skip the missed slots instead of bursting to catch up, like a real client would.
+            skipped += due - 1
+            due = 1
         for _ in range(min(due, 1000)):
             try:
                 action()
@@ -55,7 +60,8 @@ def paced(rate: float, seconds: float, action) -> dict:
                 errors += 1
                 sent += 1
     elapsed = time.perf_counter() - start
-    return {"sent": sent, "errors": errors, "seconds": round(elapsed, 2), "rate": round(sent / elapsed, 1)}
+    return {"sent": sent, "errors": errors, "skipped": skipped, "seconds": round(elapsed, 2),
+            "rate": round(sent / elapsed, 1)}
 
 
 def run_udp(a) -> dict:

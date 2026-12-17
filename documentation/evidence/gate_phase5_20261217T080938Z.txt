@@ -1,0 +1,37 @@
+controller: up (REST 127.0.0.1:8081, OpenFlow 127.0.0.1:6653)
+lab: up, both switches connected to the controller
+== intents
+  "Protect the university web server. If any host sends more than 50 HTTP requests per second for 3 seconds, block it for 25 seconds."
+{"policy": {"name": "web_server HTTP flood guard", "target": "web_server", "metric": "http_requests_per_second", "threshold": 50, "duration_seconds": 3, "response": "temporary_block", "block_duration_seconds": 25, "rate_limit_kbps": null, "warning_ratio": 0.8, "enabled": true, "id": 1, "origin": "intent", "intent_text": "Protect the university web server. If any host sends more than 50 HTTP requests per second for 3 seconds, block it for 25 seconds.", "version": 1, "created_at": "2026-12-17T08:09:43.994005+00:00", "updated_at": "2026-12-17T08:09:43.994008+00:00"}, "errors": [], "assumptions": []}
+  "Protect the web server: if a host sends more than 2000 packets per second for 3 seconds, rate-limit it to 500 kbps for 25 seconds."
+{"policy": {"name": "web_server packet rate guard", "target": "web_server", "metric": "packets_per_second", "threshold": 2000, "duration_seconds": 3, "response": "rate_limit", "block_duration_seconds": 25, "rate_limit_kbps": 500, "warning_ratio": 0.8, "enabled": true, "id": 2, "origin": "intent", "intent_text": "Protect the web server: if a host sends more than 2000 packets per second for 3 seconds, rate-limit it to 500 kbps for 25 seconds.", "version": 1, "created_at": "2026-12-17T08:09:44.429302+00:00", "updated_at": "2026-12-17T08:09:44.429306+00:00"}, "errors": [], "assumptions": []}
+PASS  two intent policies stored
+PASS  ambiguous intent rejected (no threshold)
+PASS  conflicting intent rejected (same target+metric)
+PASS  protected target cannot be the restricted source
+engine: up
+== HTTP flood from tester (server-reported metric)
+PASS  HTTP flood triggers a block of 10.0.0.66 on s1
+PASS  incident metric is http_requests_per_second
+PASS  the packet-rate policy did not fire for the HTTP flood (no meter)
+  http flood: {"sent": 1056, "errors": 13, "seconds": 29.4, "rate": 35.9, "mode": "http", "dst": "10.0.0.10", "target_rate": 200.0}
+  legit:      {"sent": 224, "errors": 0, "seconds": 45.0, "rate": 5.0, "mode": "http", "dst": "10.0.0.10", "target_rate": 5.0}
+PASS  legitimate client unaffected during HTTP flood
+== UDP flood from client_4 (switch-measured metric -> rate limit on s2)
+PASS  meter rule for 10.0.0.4 installed on s2
+  OFPST_METER_CONFIG reply (OF1.3) (xid=0x2):
+  meter=1 kbps burst bands=
+  type=drop rate=500 burst_size=50
+  delivered to srv (s2 port 4 tx): ~500 kbps (offered ~9600 kbps, limit 500)
+PASS  meter holds client_4 near 500 kbps (< 750)
+PASS  client_4 is limited, not blocked (still reaches srv)
+PASS  rate limit expires and the meter is removed
+
+{"id": 2, "src": "10.0.0.4", "level": "critical", "status": "open", "decision": "enforce", "guard": null, "observed": 3424.9347767437066, "opened": "2026-12-17 08:10:39.090210", "closed": "None", "explanation": "Source 10.0.0.4 stayed above the threshold for 3.0s (required 3s); latest rate 3006.0 (threshold 2000). Policy 'web_server packet rate guard' was triggered. The source will be rate-limited to 500 kbps for 25 seconds on switch s2. Rule installed and verified on the switch.", "recovery": "Restriction on 10.0.0.4 lifted at 08:11:07 UTC after expiry; re-evaluating traffic."}
+{"id": 1, "src": "10.0.0.66", "level": "critical", "status": "recovered", "decision": "enforce", "guard": null, "observed": 391.0270844057762, "opened": "2026-12-17 08:09:53.075376", "closed": "2026-12-17 08:10:27.098166", "explanation": "Source 10.0.0.66 stayed above the threshold for 3.0s (required 3s); latest rate 199.9 (threshold 50). Policy 'web_server HTTP flood guard' was triggered. The source will be temporarily blocked for 25 seconds on switch s1. Rule installed and verified on the switch.", "recovery": "Restriction on 10.0.0.66 lifted at 08:10:21 UTC after expiry; re-evaluating traffic. Traffic from 10.0.0.66 back within limits for 5 consecutive cycles."}
+{"id": 2, "incident": 2, "kind": "rate_limit", "src": "10.0.0.4", "status": "released", "duration": 25, "requested": "2026-12-17 08:10:41.108102", "installed": "2026-12-17 08:10:41.116519", "released": "2026-12-17 08:11:07.113170", "reason": "expired", "error": null}
+{"id": 1, "incident": 1, "kind": "temporary_block", "src": "10.0.0.66", "status": "released", "duration": 25, "requested": "2026-12-17 08:09:55.082292", "installed": "2026-12-17 08:09:55.092838", "released": "2026-12-17 08:10:21.111759", "reason": "expired", "error": null}
+RESULT: 12 passed, 0 failed
+engine: stopped
+lab: stopped
+controller: stopped

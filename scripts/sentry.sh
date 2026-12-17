@@ -21,7 +21,17 @@ as_owner() { runuser -u "$OWNER" -- "$@"; }
 PASSENV=(env)
 for v in SENTRY_DB_PATH SENTRY_LOG_LEVEL; do [ -n "${!v:-}" ] && PASSENV+=("$v=${!v}"); done
 pidfile() { echo "$RUN/$1.pid"; }
-running() { local f; f=$(pidfile "$1"); [ -f "$f" ] && kill -0 "$(cat "$f")" 2>/dev/null; }
+marker() {  # text that must appear in the component's command line
+  case $1 in controller) echo "controller/run_controller.py" ;; lab) echo "network/topology.py" ;;
+             engine) echo "security.engine_service" ;; web) echo "backend.serve" ;; esac; }
+# A pid file alone is not proof: after a WSL restart pids are reused by unrelated processes,
+# so the pid's command line must match the component before we trust (or signal) it.
+running() {
+  local f pid; f=$(pidfile "$1"); [ -f "$f" ] || return 1
+  pid=$(cat "$f"); [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -qF "$(marker "$1")"
+}
 
 wait_for() {  # wait_for <seconds> <command...>
   local t=$1; shift
