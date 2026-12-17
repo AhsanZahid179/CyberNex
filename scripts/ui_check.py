@@ -27,7 +27,11 @@ def main() -> int:
         ctx = browser.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=1)
         page = ctx.new_page()
         current = {"name": "login"}
-        page.on("console", lambda m: m.type == "error" and problems.append(f"{current['name']}: console: {m.text}"))
+        # During the idle test the server answers 401 once the session has expired (that is the
+        # point of the test); Chromium logs those responses as console errors.
+        page.on("console", lambda m: m.type == "error"
+                and not (current["name"] == "idle" and "status of 401" in m.text)
+                and problems.append(f"{current['name']}: console: {m.text}"))
         page.on("pageerror", lambda e: problems.append(f"{current['name']}: exception: {e}"))
         # ERR_ABORTED = a poll still in flight when the test navigates away: not an app failure
         page.on("requestfailed", lambda r: r.url.startswith(BASE) and "ERR_ABORTED" not in (r.failure or "") and problems.append(
@@ -82,9 +86,74 @@ def main() -> int:
         btn = page.locator("#chart-switch .link-btn")
         if btn.count():
             btn.first.click()
-            ok = page.locator("#chart-switch .table-wrap:not(.hidden) tbody tr").count() > 0
-            print(f"{'PASS' if ok else 'FAIL'}  ui chart table view")
+            # the dashboard refreshes every 5 s: the table must survive several refreshes
+            page.wait_for_timeout(12000)
+            rows = page.locator("#chart-switch .chart-table:not(.hidden) tbody tr").count()
+            label = page.text_content("#chart-switch .link-btn") or ""
+            ok = rows > 0 and label.strip() == "Hide table"
+            print(f"{'PASS' if ok else 'FAIL'}  ui chart table stays open across refreshes ({rows} rows, button '{label.strip()}')")
             passed += ok
+            if not ok:
+                problems.append("dashboard: chart table closed by a refresh")
+            page.screenshot(path=f"{outdir}/{tag}dashboard-table.png", full_page=True)
+            page.locator("#chart-switch .link-btn").click()
+        else:
+            print("SKIP  ui chart table (no traffic data)")
+
+        current["name"] = "dashboard-tabs"
+        page.click(".seg [data-view=http]")
+        page.wait_for_timeout(300)
+        ok = page.locator("#chart-http").is_visible() and not page.locator("#chart-switch").is_visible() \
+            and "HTTP" in (page.text_content("#chart-title") or "")
+        page.wait_for_timeout(6000)  # a refresh must not switch the view back
+        ok = ok and page.locator("#chart-http").is_visible()
+        print(f"{'PASS' if ok else 'FAIL'}  ui traffic view switch (Packets / HTTP)")
+        passed += ok
+        if not ok:
+            problems.append("dashboard: traffic view switch")
+        page.click(".seg [data-view=switch]")
+
+        current["name"] = "dashboard-event"
+        ev = page.locator("#events tr.clickable")
+        if ev.count():
+            ev.first.click()
+            page.wait_for_selector("#detail-dialog[open]", timeout=5000)
+            ok = "Explanation" in (page.text_content("#detail-body") or "")
+            page.screenshot(path=f"{outdir}/{tag}dashboard-event.png")
+            page.click("#detail-close")
+            print(f"{'PASS' if ok else 'FAIL'}  ui dashboard event details")
+            passed += ok
+            if not ok:
+                problems.append("dashboard: event detail missing explanation")
+        else:
+            print("SKIP  ui dashboard event details (no events)")
+
+        if "--idle-test" in sys.argv:
+            # needs the web app started with SENTRY_IDLE_MINUTES=1. No input from here on:
+            # background refreshes continue, but must not keep the session alive.
+            current["name"] = "idle"
+            page.goto(f"{BASE}/dashboard")
+            page.wait_for_selector("#idle-warning:not(.hidden)", timeout=60000)
+            page.screenshot(path=f"{outdir}/{tag}idle-warning.png")
+            page.click("#idle-stay")
+            page.wait_for_timeout(1500)
+            stayed = page.url.endswith("/dashboard") and not page.locator("#idle-warning").is_visible()
+            print(f"{'PASS' if stayed else 'FAIL'}  ui idle warning shown, 'Stay signed in' keeps the session")
+            passed += stayed
+            page.wait_for_url(f"{BASE}/login", timeout=90000)
+            page.wait_for_timeout(500)
+            msg = page.text_content(".flash") or ""
+            out = "inactivity" in msg
+            page.screenshot(path=f"{outdir}/{tag}idle-signed-out.png")
+            print(f"{'PASS' if out else 'FAIL'}  ui signed out after inactivity ('{msg.strip()}')")
+            passed += out
+            r = page.request.get(f"{BASE}/api/overview")
+            gone = r.status == 401
+            print(f"{'PASS' if gone else 'FAIL'}  ui session really ended (API {r.status})")
+            passed += gone
+            for name, good in (("idle warning", stayed), ("idle sign-out", out), ("session ended", gone)):
+                if not good:
+                    problems.append(f"idle: {name}")
         browser.close()
 
     for p_ in problems:

@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import tempfile
+import time
 import unittest
 
 try:
@@ -273,6 +274,77 @@ class BackendTests(unittest.TestCase):
         r = self._api("PUT", "/api/settings", {"detection_mode": "adaptive_baseline", "confirm": True})
         self.assertEqual(r.get_json()["detection_mode"], "adaptive_baseline")
         self.assertEqual(self._api("PUT", "/api/settings", {"detection_mode": "fixed_threshold"}).status_code, 200)
+
+    # --- session timeouts ---
+    def _age_session(self, idle=0, since_login=0):
+        with self.client.session_transaction() as sess:
+            sess["last_active"] -= idle
+            sess["login_at"] -= since_login
+
+    def test_background_refresh_does_not_keep_session_alive(self):
+        self._login()
+        idle = self.app.config["SESSION_IDLE_SECONDS"]
+        self._age_session(idle=idle - 30)
+        # a background poll (no activity header) is answered but does not reset the idle clock
+        self.assertEqual(self.client.get("/api/overview").status_code, 200)
+        with self.client.session_transaction() as sess:
+            self.assertLess(sess["last_active"], int(time.time()) - idle + 40)
+        self._age_session(idle=40)  # now past the idle limit
+        r = self.client.get("/api/overview")
+        self.assertEqual(r.status_code, 401)
+        self.assertEqual(r.get_json()["error"], "session expired")
+        self.assertEqual(self.client.get("/api/overview").status_code, 401)  # really signed out
+        page = self.client.get("/login").get_data(as_text=True)
+        self.assertIn("inactivity", page)
+        self.assertIn("session_expired", self._audit_actions())
+
+    def test_user_activity_keeps_session_alive(self):
+        self._login()
+        idle = self.app.config["SESSION_IDLE_SECONDS"]
+        self._age_session(idle=idle - 30)
+        self.assertEqual(self.client.get("/api/overview", headers={"X-SNG-Activity": "1"}).status_code, 200)
+        self._age_session(idle=40)  # 40 s after the reported activity: still fine
+        self.assertEqual(self.client.get("/api/overview").status_code, 200)
+        self._age_session(idle=idle - 70)  # 30 s before the limit (ages add up)
+        self.assertEqual(self.client.get("/dashboard").status_code, 200)  # a page load is activity
+        self._age_session(idle=40)
+        self.assertEqual(self.client.get("/api/overview").status_code, 200)
+
+    def test_idle_page_load_redirects_to_login(self):
+        self._login()
+        self._age_session(idle=self.app.config["SESSION_IDLE_SECONDS"] + 5)
+        r = self.client.get("/dashboard")
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("/login", r.headers["Location"])
+
+    def test_absolute_session_lifetime(self):
+        self._login()
+        self._age_session(since_login=self.app.config["SESSION_MAX_SECONDS"] + 5)
+        r = self.client.get("/api/overview", headers={"X-SNG-Activity": "1"})
+        self.assertEqual(r.status_code, 401)  # activity cannot extend past the absolute limit
+        self.assertIn("expired", self.client.get("/login").get_data(as_text=True))
+
+    def test_session_info_endpoint(self):
+        self.assertEqual(self.client.get("/api/session").status_code, 401)
+        self._login()
+        info = self.client.get("/api/session").get_json()
+        self.assertEqual(info["idle_timeout_seconds"], self.app.config["SESSION_IDLE_SECONDS"])
+        self.assertGreater(info["idle_seconds_left"], self.app.config["SESSION_IDLE_SECONDS"] - 5)
+
+    def test_session_timeout_config_is_validated(self):
+        from backend.config import ConfigError, load_config
+        with self.assertRaises(ConfigError):
+            load_config({"SECRET_KEY": "k" * 48, "SESSION_IDLE_SECONDS": 5})
+
+    def test_overview_names_hosts(self):
+        from database.models import SecurityIncident
+        self._login()
+        with self.app.extensions["sentry_db"].session() as s:
+            s.add(SecurityIncident(source_ip="10.0.0.66", threat_level="critical", status="open", metric="packets_per_second",
+                                   observed_value=4000, threshold=2000, explanation="x", detection_method="fixed_threshold",
+                                   decision="enforce"))
+        ev = self.client.get("/api/overview").get_json()["recent_events"][0]
+        self.assertEqual(ev["source_host"], "tester")
 
     def test_analytics_reads_recorded_experiments_and_skips_bad_lines(self):
         from backend.routes import api as api_mod

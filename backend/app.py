@@ -14,7 +14,8 @@ import click
 from flask import Flask, jsonify, render_template, request
 from flask_wtf.csrf import CSRFError, CSRFProtect
 
-from backend.authentication.auth import bp as auth_bp, create_admin_command, login_manager
+from backend.authentication.auth import (bp as auth_bp, create_admin_command, enforce_session_timeouts,
+                                         login_manager)
 from backend.config import PROJECT_ROOT, load_config
 from backend.routes.api import bp as api_bp
 from backend.routes.pages import bp as pages_bp
@@ -43,6 +44,7 @@ def create_app(overrides: dict | None = None) -> Flask:
 
     csrf.init_app(app)
     login_manager.init_app(app)
+    app.before_request(enforce_session_timeouts)
     app.register_blueprint(auth_bp)
     app.register_blueprint(pages_bp)
     app.register_blueprint(api_bp)

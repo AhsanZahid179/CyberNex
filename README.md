@@ -60,7 +60,9 @@ sudo bash scripts/sentry.sh status
 sudo bash scripts/sentry.sh stop
 ```
 
-Open http://localhost:5000 and sign in. Logs are in `runtime/logs/`.
+Open http://localhost:5000 and sign in. Logs are in `runtime/logs/`. You are signed out after
+15 minutes without using the page (a "Still there?" warning appears 60 seconds before) and
+8 hours after signing in; change this with `SENTRY_IDLE_MINUTES` / `SENTRY_SESSION_MAX_HOURS` in `.env`.
 
 **Safe mode is ON by default.** Detection, incidents and alerts run, but no rule is installed
 automatically until an administrator turns enforcement on (with confirmation) on the
@@ -91,7 +93,7 @@ Command-line equivalents: `.venv/bin/python scripts/admin_tool.py --help`.
 ## Tests and verification
 
 ```bash
-.venv/bin/python -m unittest discover -s tests          # 100 tests
+.venv/bin/python -m unittest discover -s tests          # 107 tests
 sudo bash scripts/gate_phase6.sh                        # live end-to-end web + enforcement gate
 sudo python3 experiments/runner.py --runs 5             # Scenario A/B experiments (about 30 min)
 sudo python3 experiments/resilience.py                  # controller / engine / switch restarts

@@ -72,7 +72,7 @@ the controller kept a stale registry entry and refused to block the same source 
 
 | Item | Why accepted / what limits it |
 |---|---|
-| Session refreshed by dashboard polling | An open dashboard tab stays signed in; the session still ends on logout or after 30 min with no open tab |
+| ~~Session refreshed by dashboard polling~~ | **Fixed 2026-12-17:** only real input (pointer, keys, scroll) and page loads count as activity; sign-out after 15 min idle (warning 60 s before) and 8 h after sign-in. Unit tests + browser test with a 1 min timeout |
 | Session cookie not `Secure` | The app serves plain HTTP on loopback only; set `SENTRY_COOKIE_SECURE=true` behind HTTPS |
 | A local process could connect to 127.0.0.1:6653 claiming a configured DPID | OpenFlow listens on loopback only; anyone able to do this already has a local account on the lab machine |
 | Detection granularity is per source IP | Spoofed or distributed (many-source) floods are out of scope for this lab |

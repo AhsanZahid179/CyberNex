@@ -278,9 +278,11 @@ def intent_preview():
 
 # --- incidents / threats ------------------------------------------------------------------
 def _incident_summary(i: SecurityIncident) -> dict:
+    host = net.host_by_ip(i.source_ip) if i.source_ip else None
     return {
         "id": i.id, "opened_at": _iso(i.opened_at), "closed_at": _iso(i.closed_at),
-        "source_ip": i.source_ip, "destination_ip": i.destination_ip, "policy_id": i.policy_id,
+        "source_ip": i.source_ip, "source_host": host.host_id if host else None,
+        "destination_ip": i.destination_ip, "policy_id": i.policy_id,
         "threat_level": i.threat_level, "detection_method": i.detection_method, "metric": i.metric,
         "observed_value": i.observed_value, "threshold": i.threshold, "decision": i.decision,
         "guard": i.guard, "status": i.status, "explanation": i.explanation,
@@ -326,8 +328,10 @@ def incident_detail(incident_id):
 
 # --- mitigations -----------------------------------------------------------------------
 def _mitigation_summary(m: MitigationAction) -> dict:
+    host = net.host_by_ip(m.source_ip) if m.source_ip else None
     return {
         "id": m.id, "incident_id": m.incident_id, "origin": m.origin, "kind": m.kind, "source_ip": m.source_ip,
+        "source_host": host.host_id if host else None,
         "switch": m.switch_name, "dpid": m.dpid, "duration_seconds": m.duration_seconds,
         "rate_limit_kbps": m.rate_limit_kbps, "requested_at": _iso(m.requested_at),
         "installed_at": _iso(m.installed_at), "expires_at": _iso(m.expires_at), "released_at": _iso(m.released_at),

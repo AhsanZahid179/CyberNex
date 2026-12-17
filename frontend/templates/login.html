@@ -35,7 +35,7 @@
       <h1>Sign in</h1>
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% for category, message in messages %}
-          <div class="flash" role="alert">{{ message }}</div>
+          <div class="flash {{ 'info' if category == 'info' else '' }}" role="alert">{{ message }}</div>
         {% endfor %}
       {% endwith %}
       <form method="post" action="{{ url_for('auth.login') }}" autocomplete="on">

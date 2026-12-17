@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import getpass
 import sys
+import time
 from datetime import timedelta
 from typing import Optional
 
@@ -56,6 +57,62 @@ def _unauthorized():
     if request.path.startswith("/api/"):
         return {"error": "authentication required"}, 401
     return redirect(url_for("auth.login"))
+
+
+ACTIVITY_HEADER = "X-SNG-Activity"  # sent by the dashboard scripts only after real user input
+
+
+def _is_user_activity() -> bool:
+    """Page loads and changes are activity; background API refreshes are not, unless the page
+    reports user input (click, key, scroll) since its previous request."""
+    if request.method != "GET" or not request.path.startswith("/api/"):
+        return True
+    return request.headers.get(ACTIVITY_HEADER) == "1"
+
+
+def enforce_session_timeouts():
+    """before_request hook: end sessions that are idle too long or simply too old."""
+    if request.path.startswith("/static/") or "_user_id" not in session:
+        return None
+    cfg = current_app.config
+    now = int(time.time())
+    login_at = session.get("login_at")
+    last = session.get("last_active")
+    if not isinstance(login_at, int) or not isinstance(last, int):
+        reason = "invalid"  # sessions from before this check existed: sign in again
+    elif now - last > cfg["SESSION_IDLE_SECONDS"]:
+        reason = "idle"
+    elif now - login_at > cfg["SESSION_MAX_SECONDS"]:
+        reason = "max_age"
+    else:
+        if _is_user_activity():
+            session["last_active"] = now
+        return None
+    username = getattr(current_user, "username", None)
+    with current_app.extensions["sentry_db"].session() as s:
+        audit.record(s, "auth", "session_expired", target=username, actor_name=username or "anonymous",
+                     details={"reason": reason})
+    logout_user()
+    session.clear()
+    flash("You were signed out after a period of inactivity. Please sign in again." if reason == "idle"
+          else "Your session has expired. Please sign in again.", "info")
+    if request.path.startswith("/api/"):
+        return {"error": "session expired"}, 401
+    if request.endpoint == "auth.login":
+        return None
+    return redirect(url_for("auth.login"))
+
+
+@bp.get("/api/session")
+@login_required
+def session_info():
+    """Seconds left before the idle and absolute timeouts (for the sign-out warning). It is
+    itself a background request: it does not count as activity."""
+    cfg = current_app.config
+    now = int(time.time())
+    return {"idle_seconds_left": max(0, cfg["SESSION_IDLE_SECONDS"] - (now - session["last_active"])),
+            "max_seconds_left": max(0, cfg["SESSION_MAX_SECONDS"] - (now - session["login_at"])),
+            "idle_timeout_seconds": cfg["SESSION_IDLE_SECONDS"]}
 
 
 def hash_password(password: str) -> str:
@@ -137,6 +194,7 @@ def login():
         session.permanent = True
         user = AdminUser(admin)
         login_user(user, remember=False)
+        session["login_at"] = session["last_active"] = int(time.time())
         audit.record(s, "auth", "login_success", target=username, actor=user)
     return redirect(url_for("pages.dashboard"))
 

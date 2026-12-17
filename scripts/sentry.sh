@@ -20,7 +20,7 @@ if [ "$(id -u)" -ne 0 ]; then echo "run with sudo" >&2; exit 2; fi
 as_owner() { runuser -u "$OWNER" -- "$@"; }
 # Optional overrides passed through to the Python services (used by gate/experiment runs).
 PASSENV=(env)
-for v in SENTRY_DB_PATH SENTRY_LOG_LEVEL; do [ -n "${!v:-}" ] && PASSENV+=("$v=${!v}"); done
+for v in SENTRY_DB_PATH SENTRY_LOG_LEVEL SENTRY_IDLE_MINUTES SENTRY_SESSION_MAX_HOURS; do [ -n "${!v:-}" ] && PASSENV+=("$v=${!v}"); done
 pidfile() { echo "$RUN/$1.pid"; }
 marker() {  # text that must appear in the component's command line
   case $1 in controller) echo "controller/run_controller.py" ;; lab) echo "network/topology.py" ;;

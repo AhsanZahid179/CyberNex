@@ -6,6 +6,24 @@
 const SNG = (() => {
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content || "";
 
+  /* Inactivity sign-out. The server ends a session after `idle` seconds without user activity;
+   * background refreshes do not count. Real input (mouse, keys, scroll, touch) is reported to
+   * the server with the next request through the X-SNG-Activity header. */
+  const idle = Number(document.querySelector('meta[name="session-idle-seconds"]')?.content || 0);
+  let lastInput = Date.now();
+  let inputPending = false;
+  let signingOut = false;
+  const noteInput = () => { lastInput = Date.now(); inputPending = true; };
+  for (const ev of ["pointerdown", "keydown", "wheel", "touchstart", "mousemove", "scroll"]) {
+    window.addEventListener(ev, noteInput, { passive: true, capture: true });
+  }
+
+  function goToLogin() {
+    if (signingOut) return;
+    signingOut = true;
+    window.location.href = "/login";
+  }
+
   async function api(method, url, body) {
     const opts = { method, headers: { Accept: "application/json" }, credentials: "same-origin" };
     if (body !== undefined) {
@@ -13,8 +31,9 @@ const SNG = (() => {
       opts.body = JSON.stringify(body);
     }
     if (method !== "GET") opts.headers["X-CSRFToken"] = csrf;
+    if (inputPending) { opts.headers["X-SNG-Activity"] = "1"; inputPending = false; }
     const resp = await fetch(url, opts);
-    if (resp.status === 401) { window.location.href = "/login"; throw new Error("signed out"); }
+    if (resp.status === 401) { goToLogin(); throw new Error("signed out"); }
     let data = null;
     try { data = await resp.json(); } catch (_) { data = null; }
     if (!resp.ok) {
@@ -159,12 +178,38 @@ const SNG = (() => {
   }
   function humanize(s) { return String(s || "").replace(/_/g, " "); }
 
+  /* Shows a "Still there?" bar for the last 60 s before the idle sign-out; when the time is up,
+   * asks the server, which ends the session and sends the browser to the sign-in page. */
+  function watchIdle() {
+    const bar = document.getElementById("idle-warning");
+    if (!idle || !bar) return;
+    const text = document.getElementById("idle-text");
+    const warnAt = Math.max(idle - 60, idle * 0.75);
+    document.getElementById("idle-stay").addEventListener("click", () => {
+      noteInput();
+      api("GET", "/api/session").catch(() => {});
+      bar.classList.add("hidden");
+    });
+    setInterval(() => {
+      const quiet = (Date.now() - lastInput) / 1000;
+      if (quiet >= idle + 2) {
+        api("GET", "/api/session").catch(() => {});  // the server answers 401 and we go to sign-in
+      } else if (quiet >= warnAt) {
+        text.textContent = `You will be signed out in ${Math.max(0, Math.ceil(idle - quiet))} s because of inactivity.`;
+        bar.classList.remove("hidden");
+      } else {
+        bar.classList.add("hidden");
+      }
+    }, 1000);
+  }
+
   return { api, el, clear, fmtTime, fmtNum, levelPill, statusPill, emptyRow, toast, confirmAction,
-           showDetail, kv, poll, refreshTopbar, ago, humanize };
+           showDetail, kv, poll, refreshTopbar, ago, humanize, watchIdle };
 })();
 
 document.addEventListener("DOMContentLoaded", () => {
   if (!document.body.dataset.ownTopbar && document.getElementById("ctrl-pill")) {
     SNG.poll(() => SNG.refreshTopbar(), 10000);
   }
+  SNG.watchIdle();
 });

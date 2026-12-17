@@ -5,6 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="session-idle-seconds" content="{{ config.SESSION_IDLE_SECONDS }}">
   <title>{{ page_title }} · SENTRY-NG</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/sentry.css') }}">
@@ -59,6 +60,13 @@
   </div>
 </div>
 <div class="toast-stack" id="toasts" aria-live="polite"></div>
+<div class="idle-warning hidden" id="idle-warning" role="alertdialog" aria-labelledby="idle-title">
+  <div>
+    <strong id="idle-title">Still there?</strong>
+    <span class="muted small" id="idle-text">You will be signed out soon because of inactivity.</span>
+  </div>
+  <button type="button" class="primary small" id="idle-stay">Stay signed in</button>
+</div>
 <dialog id="confirm-dialog">
   <h2 id="confirm-title">Confirm</h2>
   <p id="confirm-body" class="muted"></p>

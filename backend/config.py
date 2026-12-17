@@ -56,7 +56,11 @@ def load_config(overrides: dict | None = None) -> dict:
         "SESSION_COOKIE_SAMESITE": "Strict",
         "SESSION_COOKIE_SECURE": _env_bool("SENTRY_COOKIE_SECURE", False),
         "SESSION_COOKIE_NAME": "sentry_session",
-        "PERMANENT_SESSION_LIFETIME": timedelta(minutes=int(os.environ.get("SENTRY_SESSION_MINUTES", "30"))),
+        # Signed out after SENTRY_IDLE_MINUTES without user activity (background dashboard
+        # refreshes do not count) and, in any case, SENTRY_SESSION_MAX_HOURS after sign-in.
+        "SESSION_IDLE_SECONDS": int(float(os.environ.get("SENTRY_IDLE_MINUTES", "15")) * 60),
+        "SESSION_MAX_SECONDS": int(float(os.environ.get("SENTRY_SESSION_MAX_HOURS", "8")) * 3600),
+        "PERMANENT_SESSION_LIFETIME": timedelta(hours=float(os.environ.get("SENTRY_SESSION_MAX_HOURS", "8"))),
         "REMEMBER_COOKIE_DURATION": timedelta(seconds=0),
         "WTF_CSRF_TIME_LIMIT": None,  # token lives as long as the session
         "MAX_CONTENT_LENGTH": 64 * 1024,
@@ -67,6 +71,8 @@ def load_config(overrides: dict | None = None) -> dict:
     }
     cfg.update(overrides or {})
 
+    if not 60 <= cfg["SESSION_IDLE_SECONDS"] <= 24 * 3600 or not 300 <= cfg["SESSION_MAX_SECONDS"] <= 7 * 24 * 3600:
+        raise ConfigError("SENTRY_IDLE_MINUTES must be 1-1440 and SENTRY_SESSION_MAX_HOURS 0.1-168.")
     if len(cfg["SECRET_KEY"]) < 32:
         raise ConfigError("SENTRY_SECRET_KEY must be set (at least 32 characters). See .env.example.")
     cfg["SENTRY_CONTROLLER_API"] = _require_loopback(cfg["SENTRY_CONTROLLER_API"])

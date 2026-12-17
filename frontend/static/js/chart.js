@@ -30,6 +30,8 @@ const SNGChart = (() => {
 
   function line(container, opts) {
     const { el, clear, fmtNum } = SNG;
+    const oldTable = container.querySelector(".chart-table");
+    const scrollTop = oldTable ? oldTable.scrollTop : 0;
     clear(container);
     container.classList.add("chart");
     const series = (opts.series || [{ name: opts.label || "value", points: opts.points || [] }])
@@ -134,19 +136,26 @@ const SNGChart = (() => {
     const head = [el("th", { text: "Time" }), ...series.map(s => el("th", { class: "num", text: series.length > 1 ? s.name : (opts.unit || "Value") }))];
     const times = [...new Set(all.map(p => p.t))].sort((a, b) => b - a).slice(0, 60);
     const maps = series.map(s => new Map(s.points.map(p => [p.t, p.v])));
-    const table = el("div", { class: "table-wrap hidden" }, el("table", {}, [
+    // The chart is redrawn on every refresh: remember on the container whether the reader
+    // opened the table, so a refresh never closes it.
+    const open = container.dataset.tableOpen === "1";
+    const table = el("div", { class: `table-wrap chart-table${open ? "" : " hidden"}` }, el("table", {}, [
       el("thead", {}, el("tr", {}, head)),
       el("tbody", {}, times.map(t => el("tr", {}, [el("td", { text: new Date(t * 1000).toLocaleTimeString() }),
         ...maps.map(m => el("td", { class: "num", text: m.has(t) ? fmtNum(m.get(t), 2) : "0" }))]))),
     ]));
-    const toggle = el("button", { class: "link-btn", type: "button", text: "Show table" });
+    const toggle = el("button", { class: "link-btn", type: "button", text: open ? "Hide table" : "Show table",
+      "aria-expanded": open ? "true" : "false" });
     toggle.addEventListener("click", () => {
       const hidden = table.classList.toggle("hidden");
+      container.dataset.tableOpen = hidden ? "0" : "1";
       toggle.textContent = hidden ? "Show table" : "Hide table";
+      toggle.setAttribute("aria-expanded", hidden ? "false" : "true");
     });
     container.append(svg, tip, el("div", { class: "chart-meta" }, [
       el("span", { text: `Latest ${fmtNum(latestTotal.v, 2)} ${opts.unit || ""} · peak ${fmtNum(Math.max(...series[0].points.map(p => p.v)), 2)} · ${opts.source || ""}` }),
       toggle]), table);
+    if (open) table.scrollTop = scrollTop;
   }
 
   return { line, COLORS };

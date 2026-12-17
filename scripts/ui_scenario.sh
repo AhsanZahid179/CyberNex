@@ -36,6 +36,14 @@ echo "== UI with the controller offline"
 bash scripts/sentry.sh stop controller
 sleep 6
 echo "$PW" | $UI --tag offline- || RC=1
+
+echo "== inactivity sign-out (web app restarted with a 1 minute idle timeout)"
+bash scripts/sentry.sh stop web
+SENTRY_IDLE_MINUTES=1 bash scripts/sentry.sh start web || RC=1
+echo "$PW" | $UI --tag idle- --idle-test || RC=1
+for f in "$SHOTS"/idle-*.png; do  # keep only the two idle screenshots from that run
+  case "$(basename "$f")" in idle-idle-warning.png|idle-idle-signed-out.png) ;; *) rm -f "$f" ;; esac
+done
 chown -R "$OWNER" "$SHOTS"
 ls "$SHOTS"
 echo "RESULT: exit $RC"
