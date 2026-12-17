@@ -12,7 +12,7 @@
 
 const SNGChart = (() => {
   const NS = "http://www.w3.org/2000/svg";
-  const COLORS = ["#4c8dff", "#22d3c5", "#f5b014", "#a78bfa", "#f472b6", "#84cc16"];
+  const COLORS = ["#2563eb", "#0d9488", "#d97706", "#7c3aed", "#db2777", "#65a30d"];  // match .c0-.c5
   let gradientSeq = 0;
   const svgEl = (tag, attrs) => {
     const n = document.createElementNS(NS, tag);
@@ -58,7 +58,7 @@ const SNGChart = (() => {
 
     const gid = `sng-grad-${++gradientSeq}`;
     const grad = svgEl("linearGradient", { id: gid, x1: 0, x2: 0, y1: 0, y2: 1 });
-    grad.append(svgEl("stop", { offset: "0%", "stop-color": COLORS[0], "stop-opacity": "0.28" }),
+    grad.append(svgEl("stop", { offset: "0%", "stop-color": COLORS[0], "stop-opacity": "0.16" }),
       svgEl("stop", { offset: "100%", "stop-color": COLORS[0], "stop-opacity": "0" }));
     const defs = svgEl("defs");
     defs.append(grad);

@@ -53,7 +53,7 @@
       const order = Object.keys(LABELS).filter(k => k in scen).concat(Object.keys(scen).filter(k => !(k in LABELS)));
       for (const name of order) {
         const s = scen[name];
-        sum.append(el("tr", {}, [td(LABELS[name] || name), td(String(s.runs), "num"), td(String(s.detected), "num"),
+        sum.append(el("tr", {}, [td(LABELS[name] || name, "nowrap"), td(String(s.runs), "num"), td(String(s.detected), "num"),
           td(String(s.false_negatives), "num"), td(String(s.false_positive_mitigations), "num"),
           td(ms(s.detection_s), "num"), td(ms(s.mitigation_s), "num"), td(ms(s.recovery_s), "num"),
           td(ms(s.legit_http_p95_ms), "num"), td(ms(s.legit_ping_rtt_ms), "num"), td(kbps(s.server_rx_kbps), "num")]));
@@ -66,7 +66,8 @@
       rows.append(emptyRow(9, "No experiment runs recorded", "Runs are recorded by experiments/runner.py."));
     }
     for (const r of runs.slice().reverse()) {
-      rows.append(el("tr", {}, [td(String(r.run)), td(LABELS[r.scenario] || r.scenario), td(r.detector),
+      rows.append(el("tr", {}, [td(String(r.run)), td(LABELS[r.scenario] || r.scenario, "nowrap"),
+        td(r.detector === "adaptive_baseline" ? "adaptive" : r.detector === "fixed_threshold" ? "fixed" : r.detector),
         td(num(r.detection_s), "num"), td(num(r.mitigation_s), "num"), td(num(r.recovery_s), "num"),
         td(r.legit_http_success_pct === null ? "—" : `${num(r.legit_http_success_pct)}%`, "num"),
         td(num(r.legit_http_p95_ms), "num"),

@@ -4,61 +4,62 @@
 <section class="posture" id="posture" aria-live="polite">
   <div class="posture-ring">{{ icon("shield") }}</div>
   <div class="posture-body">
-    <div class="posture-title" id="posture-title">Checking network posture…</div>
+    <div class="posture-title" id="posture-title">Checking network status…</div>
     <div class="posture-text" id="posture-text">Reading live state from the controller, the security engine and the database.</div>
   </div>
-  <a class="btn small hidden" id="posture-action" href="/policies"></a>
+  <a class="btn primary small hidden" id="posture-action" href="/policies"></a>
 </section>
 
-<div id="ctrl-notice" class="notice warning hidden">
-  <strong>SDN controller not connected.</strong>
-  Switch, host and traffic figures appear once the controller is running. Policies, incidents and audit data are still live from the database.
-</div>
-
-<section class="stats" aria-label="Key indicators">
-  <div class="stat"><span class="stat-icon">{{ icon("topology") }}</span>
-    <div><div class="stat-label">Network</div><div class="stat-value" id="k-network">—</div><div class="stat-sub" id="k-network-sub">switches · hosts</div></div></div>
-  <div class="stat tone-violet"><span class="stat-icon">{{ icon("policy") }}</span>
-    <div><div class="stat-label">Active policies</div><div class="stat-value" id="k-policies">—</div><div class="stat-sub" id="k-policies-sub">enabled</div></div></div>
-  <div class="stat tone-warn"><span class="stat-icon">{{ icon("alert") }}</span>
-    <div><div class="stat-label">Incidents · 24 h</div><div class="stat-value" id="k-incidents">—</div><div class="stat-sub" id="k-incidents-sub"></div></div></div>
-  <div class="stat tone-crit"><span class="stat-icon">{{ icon("lock") }}</span>
-    <div><div class="stat-label">Restricted now</div><div class="stat-value" id="k-blocked">—</div><div class="stat-sub" id="k-blocked-sub"></div></div></div>
-  <div class="stat tone-good"><span class="stat-icon">{{ icon("pulse") }}</span>
-    <div><div class="stat-label">Traffic now</div><div class="stat-value" id="k-pps">—</div><div class="stat-sub" title="packets per second measured at the switches">pkt/s at switches</div></div></div>
+<section class="stats" aria-label="Key numbers">
+  <div class="stat tone-violet">
+    <div class="stat-head"><span class="stat-label">Active policies</span><span class="stat-icon">{{ icon("policy") }}</span></div>
+    <div class="stat-value" id="k-policies">—</div><div class="stat-sub" id="k-policies-sub"></div>
+  </div>
+  <div class="stat tone-warn">
+    <div class="stat-head"><span class="stat-label">Incidents today</span><span class="stat-icon">{{ icon("alert") }}</span></div>
+    <div class="stat-value" id="k-incidents">—</div><div class="stat-sub" id="k-incidents-sub"></div>
+  </div>
+  <div class="stat tone-crit">
+    <div class="stat-head"><span class="stat-label">Blocked now</span><span class="stat-icon">{{ icon("lock") }}</span></div>
+    <div class="stat-value" id="k-blocked">—</div><div class="stat-sub" id="k-blocked-sub"></div>
+  </div>
+  <div class="stat tone-good">
+    <div class="stat-head"><span class="stat-label">Traffic now</span><span class="stat-icon">{{ icon("pulse") }}</span></div>
+    <div class="stat-value" id="k-pps">—</div><div class="stat-sub">packets per second</div>
+  </div>
 </section>
 
 <section class="dash-main">
   <div class="card">
     <div class="card-head">
-      <h2>{{ icon("pulse") }}<span id="chart-title">Network traffic by source</span></h2>
+      <h2><span id="chart-title">Network traffic</span></h2>
       <div class="seg" role="tablist" aria-label="Traffic view">
         <button type="button" role="tab" class="on" aria-selected="true" data-view="switch">Packets</button>
-        <button type="button" role="tab" aria-selected="false" data-view="http">HTTP requests</button>
+        <button type="button" role="tab" aria-selected="false" data-view="http">Web requests</button>
       </div>
     </div>
-    <p class="muted small chart-caption" id="chart-caption">Packets per second per source, measured from OpenFlow flow counters on the switches (last 10 minutes).</p>
+    <p class="muted small chart-caption" id="chart-caption">Packets per second sent by each host, measured on the switches · last 10 minutes</p>
     <div id="chart-switch"></div>
     <div id="chart-http" class="hidden"></div>
   </div>
 
   <div class="dash-side">
     <div class="card">
-      <div class="card-head"><h2>{{ icon("cpu") }}System health</h2><span class="muted small" id="updated"></span></div>
+      <div class="card-head"><h2>Protection status</h2></div>
       <ul class="checklist" id="health"></ul>
     </div>
     <div class="card">
-      <div class="card-head"><h2>{{ icon("mitigations") }}Active restrictions</h2><a href="/mitigations" class="small">Manage →</a></div>
+      <div class="card-head"><h2>Blocked hosts</h2><a href="/mitigations" class="small">Manage</a></div>
       <ul class="restrictions" id="active-mit"></ul>
     </div>
   </div>
 </section>
 
 <section class="card">
-  <div class="card-head"><h2>{{ icon("incidents") }}Recent security events</h2><span class="muted small">click a row for the full explanation</span><a href="/incidents" class="small">All incidents →</a></div>
+  <div class="card-head"><h2>Recent security events</h2><a href="/incidents" class="small">View all</a></div>
   <div class="table-wrap">
     <table class="events">
-      <thead><tr><th>Time</th><th>Level</th><th>Source</th><th>What happened</th><th>Outcome</th></tr></thead>
+      <thead><tr><th>Time</th><th>Host</th><th>What happened</th><th>Level</th><th>Result</th></tr></thead>
       <tbody id="events"></tbody>
     </table>
   </div>

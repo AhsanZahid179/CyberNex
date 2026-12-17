@@ -104,7 +104,7 @@
         catch (e) { toast(e.message, "error"); }
       });
       rows.append(el("tr", {}, [
-        el("td", {}, [el("div", { text: p.name }), p.intent_text ? el("div", { class: "muted small", text: `“${p.intent_text}”` }) : ""]),
+        el("td", {}, [el("strong", { text: p.name }), p.intent_text ? el("div", { class: "muted small", text: `“${p.intent_text}”` }) : ""]),
         el("td", { class: "mono", text: p.target }),
         el("td", { text: describe(p) }),
         el("td", { text: responseText(p) }),
