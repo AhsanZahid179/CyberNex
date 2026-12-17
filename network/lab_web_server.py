@@ -80,7 +80,8 @@ class Server(ThreadingHTTPServer):
 
 def _metrics_snapshot() -> bytes:
     with _lock:
-        doc = {"timestamp": time.time(), "started_at": _started, "counters": dict(_counters), "other": _other}
+        doc = {"timestamp": time.time(), "mono": time.monotonic(), "started_at": _started,
+               "counters": dict(_counters), "other": _other}
     return json.dumps(doc).encode()
 
 

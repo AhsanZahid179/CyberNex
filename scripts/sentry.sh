@@ -17,6 +17,9 @@ mkdir -p "$LOGS"; chown "$OWNER": "$RUN" "$LOGS"
 if [ "$(id -u)" -ne 0 ]; then echo "run with sudo" >&2; exit 2; fi
 
 as_owner() { runuser -u "$OWNER" -- "$@"; }
+# Optional overrides passed through to the Python services (used by gate/experiment runs).
+PASSENV=(env)
+for v in SENTRY_DB_PATH SENTRY_LOG_LEVEL; do [ -n "${!v:-}" ] && PASSENV+=("$v=${!v}"); done
 pidfile() { echo "$RUN/$1.pid"; }
 running() { local f; f=$(pidfile "$1"); [ -f "$f" ] && kill -0 "$(cat "$f")" 2>/dev/null; }
 
@@ -54,12 +57,12 @@ start_one() {
         echo "lab: up (controller not running: switches are in secure fail mode, no new flows)"
       fi ;;
     engine)
-      setsid runuser -u "$OWNER" -- "$ROOT/.venv/bin/python" -m security.engine_service \
+      setsid runuser -u "$OWNER" -- "${PASSENV[@]}" "$ROOT/.venv/bin/python" -m security.engine_service \
         >> "$LOGS/engine.log" 2>&1 < /dev/null &
       echo $! > "$(pidfile engine)"
       sleep 2; running engine && echo "engine: up" || { echo "engine: FAILED, see $LOGS/engine.log"; return 1; } ;;
     web)
-      setsid runuser -u "$OWNER" -- "$ROOT/.venv/bin/python" -m backend.serve \
+      setsid runuser -u "$OWNER" -- "${PASSENV[@]}" "$ROOT/.venv/bin/python" -m backend.serve \
         >> "$LOGS/web.log" 2>&1 < /dev/null &
       echo $! > "$(pidfile web)"
       wait_for 20 web_up && echo "web: up on http://127.0.0.1:5000" \

@@ -293,7 +293,9 @@ class SentryController(app_manager.OSKenApp):
                               "duration": st.duration_sec + st.duration_nsec / 1e9})
         with self.lock:
             entry = self.stats.setdefault(ev.msg.datapath.id, {})
-            entry.update(timestamp=now, flows=flows, managed=managed)
+            # `mono` (CLOCK_MONOTONIC, shared by all processes on this kernel) is what rates are
+            # computed from: it never jumps when the wall clock is corrected.
+            entry.update(timestamp=now, mono=time.monotonic(), flows=flows, managed=managed)
 
     @set_ev_cls(ofp_event.EventOFPPortStatsReply, MAIN_DISPATCHER)
     def port_stats(self, ev):
