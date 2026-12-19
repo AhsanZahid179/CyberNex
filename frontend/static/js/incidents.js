@@ -1,5 +1,5 @@
 "use strict";
-/* Shared incident detail view (used by the threat monitor and incident pages).
+/* Shared incident detail view (used by the Incidents page).
  * The "decision trail" is built only from fields stored with the incident and its mitigations. */
 window.SNGIncident = (() => {
   const { api, el, fmtTime, fmtNum, levelPill, statusPill, kv, showDetail, toast, humanize } = SNG;

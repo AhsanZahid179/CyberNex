@@ -71,14 +71,17 @@ and protected hosts (the web server and the admin workstation) can never be rest
 
 ### Demo
 
+The **Live Demo** page runs everything below with one button: see `documentation/DEMO_SCRIPT.md`.
+New to the project? Start with `documentation/TEAM_GUIDE.md` or the **How it works** page. By hand:
+
 1. Intents & Policies: type an intent such as *"Protect the web server from any host sending
    more than 2000 packets per second for 3 seconds; block for 30 seconds"*, preview, save.
-2. Audit & Settings: turn safe mode off.
+2. Audit & Settings: turn protection on (this is safe mode off).
 3. Start a flood inside the lab:
    ```bash
    python3 network/labctl.py run tester -- python3 network/traffic.py udp --dst 10.0.0.10 --pps 4000 --seconds 30
    ```
-4. Watch Overview, Threat Monitor, Incidents (decision trail) and Topology (host shown blocked).
+4. Watch Overview, Incidents (decision trail) and Topology (host shown blocked).
    The block is removed when it expires and the incident closes once traffic is normal.
 
 Command-line equivalents: `.venv/bin/python scripts/admin_tool.py --help`.
@@ -93,7 +96,7 @@ Command-line equivalents: `.venv/bin/python scripts/admin_tool.py --help`.
 ## Tests and verification
 
 ```bash
-.venv/bin/python -m unittest discover -s tests          # 107 tests
+.venv/bin/python -m unittest discover -s tests          # 119 tests
 sudo bash scripts/gate_phase6.sh                        # live end-to-end web + enforcement gate
 sudo python3 experiments/runner.py --runs 5             # Scenario A/B experiments (about 30 min)
 sudo python3 experiments/resilience.py                  # controller / engine / switch restarts

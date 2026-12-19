@@ -5,16 +5,16 @@
   const form = $("builder");
   let meta = null, editingId = null, lastIntent = null;
 
-  const UNITS = {};
+  const METRIC_NAME = { http_requests_per_second: "web requests per second", packets_per_second: "packets per second", bits_per_second: "bits per second" };
   const RESPONSE_LABEL = { monitor_only: "Monitor only", warning: "Warn", rate_limit: "Rate-limit", temporary_block: "Temporary block" };
 
   function describe(p) {
-    return `${p.metric.replace(/_/g, " ")} > ${fmtNum(p.threshold)} ${UNITS[p.metric] || ""} for ${p.duration_seconds}s`;
+    return `more than ${fmtNum(p.threshold)} ${METRIC_NAME[p.metric] || p.metric} for ${p.duration_seconds} s`;
   }
   function responseText(p) {
     let t = RESPONSE_LABEL[p.response] || p.response;
     if (p.response === "rate_limit") t += ` to ${p.rate_limit_kbps} kbps`;
-    if (p.block_duration_seconds) t += ` · ${p.block_duration_seconds}s`;
+    if (p.block_duration_seconds) t += ` · ${p.block_duration_seconds} s`;
     return t;
   }
 
@@ -56,7 +56,7 @@
     form.elements.rate_limit_kbps.value = p.rate_limit_kbps ?? "";
     form.elements.warning_ratio.value = p.warning_ratio ?? 0.8;
     form.elements.enabled.checked = p.enabled !== false;
-    $("builder-title").textContent = editingId ? `Edit policy #${editingId}` : "Policy builder";
+    $("builder-title").textContent = editingId ? `Edit policy #${editingId}` : "Build a policy by hand";
     $("builder-submit").textContent = editingId ? "Save changes" : "Create policy";
     syncResponseFields();
     showErrors([]);
@@ -70,7 +70,6 @@
 
   async function loadMeta() {
     meta = await api("GET", "/api/policies/meta");
-    for (const m of meta.metrics) UNITS[m.value] = m.unit;
     const opts = (sel, items) => { clear(sel); for (const [v, t] of items) sel.append(el("option", { value: v, text: t })); };
     opts(form.elements.target, meta.targets.map(t => [t.host_id, `${t.host_id} (${t.ip}, ${t.role})`]));
     const METRIC_LABEL = { http_requests_per_second: "HTTP requests/s", packets_per_second: "Packets/s", bits_per_second: "Bits/s" };
@@ -93,7 +92,7 @@
         catch (e) { toast(e.message, "error"); }
       });
       const edit = el("button", { class: "small", type: "button", text: "Edit" });
-      edit.addEventListener("click", () => { fillForm(p, p.id); form.scrollIntoView({ behavior: "smooth" }); });
+      edit.addEventListener("click", () => { fillForm(p, p.id); $("builder-box").open = true; form.scrollIntoView({ behavior: "smooth" }); });
       const hist = el("button", { class: "small ghost", type: "button", text: "History" });
       hist.addEventListener("click", () => showHistory(p));
       const del = el("button", { class: "small danger", type: "button", text: "Delete" });
@@ -152,7 +151,8 @@
     const errs = clear($("intent-errors"));
     for (const e of res.errors || []) errs.append(el("div", { class: "notice critical small", text: e.message }));
     const dl = clear($("intent-candidate"));
-    if (res.candidate) for (const [k, v] of Object.entries(res.candidate)) dl.append(el("dt", { text: k }), el("dd", { text: v === null ? "—" : String(v) }));
+    const c = res.candidate;
+    if (c) for (const [k, v] of [["Protect", c.target], ["When", describe(c)], ["Then", responseText(c)], ["Name", c.name]]) dl.append(el("dt", { text: k }), el("dd", { text: v }));
     const as = clear($("intent-assumptions"));
     for (const a of res.assumptions || []) as.append(el("li", { text: `Assumption: ${a}` }));
     $("intent-save").disabled = !res.ok;
@@ -171,7 +171,10 @@
   });
 
   $("intent-edit").addEventListener("click", () => {
-    if (lastIntent && lastIntent.result.candidate) fillForm(lastIntent.result.candidate);
+    if (!lastIntent || !lastIntent.result.candidate) return;
+    fillForm(lastIntent.result.candidate);
+    $("builder-box").open = true;
+    form.scrollIntoView({ behavior: "smooth" });
   });
 
   loadMeta().then(loadPolicies).catch(e => toast(e.message, "error"));

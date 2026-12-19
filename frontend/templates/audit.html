@@ -16,23 +16,16 @@
   </div>
   <div class="card">
     <div class="card-head"><h2>{{ icon("audit") }}System settings</h2></div>
-    <div class="notice small" id="safe-explain">Safe mode keeps detection and alerting running but stops all automated OpenFlow enforcement.</div>
-    <p></p>
+    <h3>Protection</h3>
+    <p class="muted small">On: attackers are blocked automatically. Off (safe mode): attacks are still detected and recorded, but nothing is blocked.</p>
     <div class="actions"><span id="safe-state"></span><button type="button" id="safe-toggle">…</button></div>
     <hr class="muted">
     <label for="s-detect">Detection method</label>
     <select id="s-detect">
-      <option value="fixed_threshold">Fixed threshold (the policy value)</option>
-      <option value="adaptive_baseline">Adaptive baseline per source (research)</option>
+      <option value="fixed_threshold">Fixed limit: the number in the policy</option>
+      <option value="adaptive_baseline">Adaptive: learns what is normal for each machine</option>
     </select>
-    <p class="muted small">Adaptive learns each source's normal rate from complete, normal measurements. Effective threshold = min(policy, max(50% of policy, mean + 4σ)); it is never higher than the policy threshold. Uses the policy threshold until 20 samples are learned.</p>
-    <hr class="muted">
-    <form id="settings" class="form-grid">
-      <div><label for="s-poll">Statistics poll interval (s)</label><input id="s-poll" name="poll_interval_seconds" type="number" min="1" max="10"></div>
-      <div><label for="s-cool">Alert cooldown (s)</label><input id="s-cool" name="alert_cooldown_seconds" type="number" min="5" max="600"></div>
-      <div><label for="s-ret">Traffic retention (h)</label><input id="s-ret" name="traffic_retention_hours" type="number" min="1" max="168"></div>
-      <div class="actions"><button type="submit" class="primary">Save monitoring settings</button></div>
-    </form>
+    <p class="muted small">Adaptive can react at as little as half the policy limit, never above it. Live Demo picks the right method for each attack by itself.</p>
   </div>
 </section>
 {% endblock %}

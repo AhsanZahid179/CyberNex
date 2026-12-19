@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from flask import Blueprint, current_app, jsonify, request
-from flask_login import login_required
+from flask_login import current_user, login_required
 from sqlalchemy import select
 
 from backend.routes.api import _controller, _engine_status
@@ -12,7 +12,8 @@ from network import network_config as net
 
 bp = Blueprint("demo", __name__, url_prefix="/api/demo")
 
-SCENARIOS = ("flood", "sneaky")
+# Detection method each attack is meant to show.
+SCENARIOS = {"flood": "fixed_threshold", "sneaky": "adaptive_baseline"}
 ATTACKER = next(h for h in net.HOSTS if h.role is net.HostRole.TESTER)
 SERVER = next(h for h in net.HOSTS if h.role is net.HostRole.SERVER)
 
@@ -87,19 +88,34 @@ def _command(doc: dict, action: str, details: dict | None = None):
     return jsonify(_state(lab))
 
 
+def _prepare(session, scenario: str) -> None:
+    """Put the settings a run needs in place, so the page needs no options: the detection method of
+    the scenario, and blocks that last until the administrator ends them."""
+    wanted = {"detection_mode": SCENARIOS[scenario], "hold_blocks": True}
+    before = {k: settings_service.get_setting(session, k) for k in wanted}
+    changed = {k: {"before": before[k], "after": v} for k, v in wanted.items() if before[k] != v}
+    for key in changed:
+        settings_service.set_setting(session, key, wanted[key], admin_id=current_user.id)
+    if changed:
+        audit.record(session, "settings", "settings_changed", details=changed)
+
+
 @bp.post("/start")
 def start():
     scenario = _body().get("scenario")
-    if scenario not in SCENARIOS:
+    if not isinstance(scenario, str) or scenario not in SCENARIOS:
         return jsonify({"error": "unknown scenario"}), 400
+    try:
+        demo_service.ask({"cmd": "status"})  # change nothing when the lab cannot run the attack
+    except demo_service.DemoUnavailable as exc:
+        return jsonify({"error": str(exc)}), 503
     with _db().session() as s:
         reason = demo_service.busy_reason(s, ATTACKER.ip)
         if reason:
             return jsonify({"error": reason}), 409
         if _web_policy(s) is None:
             return jsonify({"error": "Create the website policy first."}), 409
-        if scenario == "sneaky" and settings_service.get_setting(s, "detection_mode", "") != "adaptive_baseline":
-            return jsonify({"error": "The sneaky attack needs adaptive detection."}), 409
+        _prepare(s, scenario)
         protection = not settings_service.get_setting(s, "safe_mode", True)
     return _command({"cmd": "start", "scenario": scenario, "protection": protection}, "demo_attack_started",
                     {"scenario": scenario, "protection": protection})

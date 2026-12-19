@@ -30,15 +30,15 @@ document.body.dataset.ownTopbar = "1";
     } else if (o.open_incidents > 0) {
       state = "warning";
       title = `${plural(o.open_incidents, "active threat")} under assessment`;
-      text = o.safe_mode ? "Safe mode is on: threats are detected and recorded but not blocked."
+      text = o.safe_mode ? "Protection is off: attacks are detected and recorded but not blocked."
         : restricted ? `${plural(restricted, "host")} blocked or slowed down on the switches.`
         : "The engine is gathering evidence before deciding.";
     } else {
       state = o.safe_mode ? "warning" : "good";
-      title = o.safe_mode ? "No threats · blocking is off" : "Network protected · no threats";
-      text = o.safe_mode ? "Safe mode is on: attacks will be detected and shown, but not blocked."
+      title = o.safe_mode ? "No threats · protection is off" : "Network protected · no threats";
+      text = o.safe_mode ? "Attacks will be detected and shown, but not blocked."
                          : "All switches are connected and attackers are blocked automatically.";
-      if (o.safe_mode) act = ["Turn on enforcement", "/audit"];
+      if (o.safe_mode) act = ["Turn protection on", "/audit"];
     }
     $("posture").className = `posture state-${state}`;
     $("posture-title").textContent = title;
@@ -50,7 +50,7 @@ document.body.dataset.ownTopbar = "1";
   /* ------------------------------------------------------------------ indicators */
   function stats(o) {
     setText("k-policies", o.active_policies);
-    $("k-policies-sub").textContent = o.active_policies ? (o.safe_mode ? "alert only (safe mode)" : "blocking automatically") : "none yet";
+    $("k-policies-sub").textContent = o.active_policies ? (o.safe_mode ? "alert only (protection off)" : "blocking automatically") : "none yet";
     setText("k-incidents", o.incidents_24h);
     $("k-incidents-sub").textContent = o.open_incidents ? `${o.open_incidents} still open` : "last 24 hours";
     setText("k-blocked", o.blocked_sources + o.rate_limited_sources);
@@ -72,7 +72,7 @@ document.body.dataset.ownTopbar = "1";
         measuring ? "Running · measured every second" : (e.running ? "No fresh data from the switches" : (e.reason || "Engine stopped"))),
       row(e.detection_mode === "adaptive_baseline" ? "info" : "good", "Detection",
         e.detection_mode === "adaptive_baseline" ? "Adaptive (learns normal traffic)" : "Fixed limits from your policies"),
-      row(o.safe_mode ? "warn" : "good", "Automatic blocking", o.safe_mode ? "Off: safe mode, alerts only" : "On"),
+      row(o.safe_mode ? "warn" : "good", "Automatic blocking", o.safe_mode ? "Off: alerts only" : "On"),
     );
 
     const mit = clear($("active-mit"));
@@ -100,7 +100,7 @@ document.body.dataset.ownTopbar = "1";
     if (e.decision === "failed") return statusPill("Enforcement failed", "critical");
     if (e.status === "mitigated") return statusPill("Restricted", "info");
     if (e.status === "recovered") return statusPill("Recovered", "good");
-    if (e.decision === "suppressed") return statusPill(e.guard === "safe_mode" ? "Alert only · safe mode" : `Alert only · ${humanize(e.guard)}`, "warning");
+    if (e.decision === "suppressed") return statusPill(e.guard === "safe_mode" ? "Alert only · protection off" : `Alert only · ${humanize(e.guard)}`, "warning");
     if (e.status === "open") return statusPill("Under assessment", "");
     return statusPill(humanize(e.status) || "—", "");
   }

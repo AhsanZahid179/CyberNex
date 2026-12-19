@@ -63,6 +63,39 @@ class BackendTests(unittest.TestCase):
         with self.app.extensions["sentry_db"].session() as s:
             return [a.action for a in s.query(AuditLog).all()]
 
+    # --- live demo ---
+    def test_demo_start_sets_what_each_attack_needs(self):
+        from unittest import mock
+        from backend.services import demo_service, settings_service
+        self._login()
+        self.assertEqual(self._api("POST", "/api/policies", {**POLICY, "threshold": 50}).status_code, 201)
+        lab = {"ok": True, "runs": [], "visitors_on": True, "visitor_points": [], "site_port": None, "now": time.time()}
+
+        def settings():
+            with self.app.extensions["sentry_db"].session() as s:
+                return [settings_service.get_setting(s, k) for k in ("detection_mode", "hold_blocks", "safe_mode")]
+        before = settings()
+        with mock.patch.object(demo_service, "ask", side_effect=demo_service.DemoUnavailable("off")):
+            self.assertEqual(self._api("POST", "/api/demo/start", {"scenario": "sneaky"}).status_code, 503)
+        self.assertEqual(settings(), before)  # no lab, nothing changed
+        with mock.patch.object(demo_service, "ask", return_value=lab) as ask:
+            for bad in (None, "udp", {"x": 1}, ["flood"]):
+                self.assertEqual(self._api("POST", "/api/demo/start", {"scenario": bad}).status_code, 400)
+            ask.assert_not_called()
+            self.assertEqual(self._api("POST", "/api/demo/start", {"scenario": "sneaky"}).status_code, 200)
+            self.assertEqual(settings(), ["adaptive_baseline", True, True])  # protection is never switched on here
+            self.assertEqual(self._api("POST", "/api/demo/start", {"scenario": "flood"}).status_code, 200)
+            self.assertEqual(settings(), ["fixed_threshold", True, True])
+        self.assertIn("settings_changed", self._audit_actions())
+
+    def test_pages_render_and_old_threat_monitor_address_redirects(self):
+        from backend.routes.pages import PAGES
+        self._login()
+        for _e, url, *_ in PAGES:
+            self.assertEqual(self.client.get(url).status_code, 200, url)
+        r = self.client.get("/threats")
+        self.assertEqual((r.status_code, r.headers["Location"]), (302, "/incidents?show=active"))
+
     # --- configuration ---
     def test_config_refuses_weak_secret_and_remote_controller(self):
         from backend.config import ConfigError, load_config

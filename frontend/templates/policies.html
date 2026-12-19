@@ -1,12 +1,11 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% block content %}
-<section class="grid two">
   <div class="card">
-    <div class="card-head"><h2>{{ icon("policies") }}Describe a security intent</h2><span class="pill">Restricted language</span></div>
-    <label for="intent-text">Intent</label>
-    <textarea id="intent-text" maxlength="500" placeholder="Protect the university web server. If a source sends more than 500 HTTP requests per second for 5 consecutive seconds, block it for 60 seconds."></textarea>
-    <p class="muted small">Supported: one target (e.g. "web server", a host id or IP), a threshold such as "more than 500 HTTP requests / packets per second" or "more than 5 Mbps", an optional sustain time, and a response: block / restrict, rate-limit … to N kbps, warn, or monitor. The text is never executed; it only produces a candidate policy that you review and save.</p>
+    <div class="card-head"><h2>{{ icon("policies") }}Say what to protect</h2></div>
+    <label for="intent-text">In plain English</label>
+    <textarea id="intent-text" maxlength="500" placeholder="Protect the web server. If a source sends more than 50 HTTP requests per second for 3 seconds, block it for 30 seconds."></textarea>
+    <p class="muted small">Say what to protect, the limit, for how long, and what to do: block, rate-limit, warn or monitor. You review the result before it is saved.</p>
     <div class="actions"><button type="button" id="intent-preview" class="primary">Interpret</button></div>
     <div id="intent-result" class="hidden">
       <hr class="muted">
@@ -15,13 +14,13 @@
       <ul class="list-plain small muted" id="intent-assumptions"></ul>
       <div class="actions">
         <button type="button" id="intent-save" class="primary">Save as policy</button>
-        <button type="button" id="intent-edit">Edit in builder</button>
+        <button type="button" id="intent-edit">Edit by hand</button>
       </div>
     </div>
   </div>
 
-  <div class="card">
-    <div class="card-head"><h2 id="builder-title">Policy builder</h2><button type="button" id="builder-reset" class="small ghost">Clear</button></div>
+  <details class="card" id="builder-box">
+    <summary id="builder-title">Build a policy by hand</summary>
     <form id="builder" novalidate>
       <div class="form-grid">
         <div><label for="f-name">Name</label><input id="f-name" name="name" maxlength="80"><div class="field-error" data-for="name"></div></div>
@@ -36,10 +35,9 @@
       </div>
       <p class="checkbox"><input type="checkbox" id="f-enabled" name="enabled" checked><label for="f-enabled">Enabled</label></p>
       <div class="field-error" data-for="policy"></div>
-      <div class="actions"><button type="submit" class="primary" id="builder-submit">Create policy</button></div>
+      <div class="actions"><button type="submit" class="primary" id="builder-submit">Create policy</button><button type="button" id="builder-reset">Clear</button></div>
     </form>
-  </div>
-</section>
+  </details>
 
 <section class="card">
   <div class="card-head"><h2>{{ icon("policy") }}Security policies</h2><span class="muted small">One enabled policy per target and metric</span></div>

@@ -4,16 +4,22 @@
   const form = document.getElementById("filters");
   const STATUS_CLS = { open: "warning", mitigated: "info", suppressed: "warning", recovered: "good", closed: "" };
 
+  const FILTER = { active: ["active", "1"], critical: ["level", "critical"] };
+  let shown = null;
+  if (FILTER[new URLSearchParams(location.search).get("show")]) form.elements.show.value = new URLSearchParams(location.search).get("show");
+
   async function load() {
-    const params = new URLSearchParams();
-    for (const name of ["q", "level", "status"]) {
-      const v = form.elements[name].value.trim();
-      if (v) params.set(name, v);
-    }
-    const rows = clear(document.getElementById("incident-rows"));
+    const params = new URLSearchParams(), q = form.elements.q.value.trim(), filter = FILTER[form.elements.show.value];
+    if (q) params.set("q", q);
+    if (filter) params.set(...filter);
     const items = await api("GET", `/api/incidents?${params}`);
+    const key = params + JSON.stringify(items);
+    if (key === shown) return;  // keep the row you are on when nothing changed
+    shown = key;
+    const rows = clear(document.getElementById("incident-rows"));
     if (!items.length) {
-      rows.append(emptyRow(7, "No incidents match", params.toString() ? "Try clearing the filters." : "No security incidents have been recorded yet."));
+      rows.append(filter && filter[0] === "active" && !q ? emptyRow(7, "Nothing is happening right now", "Attacks in progress appear here.")
+        : emptyRow(7, "No incidents match", params.toString() ? "Try another search or filter." : "No security incidents have been recorded yet."));
       return;
     }
     for (const i of items) {
@@ -30,6 +36,9 @@
       rows.append(tr);
     }
   }
-  form.addEventListener("submit", e => { e.preventDefault(); load().catch(err => toast(err.message, "error")); });
-  load().catch(err => toast(err.message, "error"));
+  const now = () => load().catch(err => toast(err.message, "error"));
+  form.addEventListener("submit", e => { e.preventDefault(); now(); });
+  form.elements.show.addEventListener("change", now);
+  form.elements.q.addEventListener("input", now);
+  SNG.poll(load, 3000);
 })();

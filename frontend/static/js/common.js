@@ -24,6 +24,18 @@ const SNG = (() => {
     window.location.href = "/login";
   }
 
+  /* Without this, a page whose server stopped keeps showing its last numbers as if they were live. */
+  let lostTimer = null;
+  function connection(ok) {
+    if (ok) {
+      clearTimeout(lostTimer); lostTimer = null;
+      document.getElementById("offline")?.remove();
+    } else if (!lostTimer) {
+      lostTimer = setTimeout(() => document.body.append(el("div", { id: "offline", class: "notice critical offline", role: "alert" },
+        el("strong", { text: "Connection lost. The numbers on this page are old. Is SENTRY-NG running?" }))), 1500);
+    }
+  }
+
   async function api(method, url, body) {
     const opts = { method, headers: { Accept: "application/json" }, credentials: "same-origin" };
     if (body !== undefined) {
@@ -32,7 +44,9 @@ const SNG = (() => {
     }
     if (method !== "GET") opts.headers["X-CSRFToken"] = csrf;
     if (inputPending) { opts.headers["X-SNG-Activity"] = "1"; inputPending = false; }
-    const resp = await fetch(url, opts);
+    let resp;
+    try { resp = await fetch(url, opts); } catch (e) { connection(false); throw new Error("SENTRY-NG is not answering"); }
+    connection(true);
     if (resp.status === 401) { goToLogin(); throw new Error("signed out"); }
     let data = null;
     try { data = await resp.json(); } catch (_) { data = null; }
@@ -131,14 +145,16 @@ const SNG = (() => {
 
   /* Poll a loader; pause while the tab is hidden. */
   function poll(fn, ms) {
-    let timer = null;
+    let timer = null, busy = false;
     const tick = async () => {
+      timer = null; busy = true;
       try { await fn(); } catch (e) { if (e.message !== "signed out") console.warn(e); }
-      timer = setTimeout(tick, ms);
+      busy = false;
+      if (!document.hidden) timer = setTimeout(tick, ms);
     };
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) { clearTimeout(timer); timer = null; }
-      else if (!timer) tick();
+      else if (!timer && !busy) tick();
     });
     tick();
   }
@@ -159,8 +175,7 @@ const SNG = (() => {
     const c = o.controller.connected, e = o.engine && o.engine.running;
     setPill("ctrl-pill", c ? "Controller online" : "Controller offline", c ? "good" : "critical");
     setPill("engine-pill", e ? "Engine running" : "Engine stopped", e ? "good" : "critical");
-    setPill("safe-pill", o.safe_mode ? "Safe mode: detect only" : "Auto-enforcement on",
-      o.safe_mode ? "warning" : "info");
+    setPill("safe-pill", o.safe_mode ? "Protection off" : "Protection on", o.safe_mode ? "warning" : "good");
     setDot("side-ctrl", c ? "good" : "critical", c ? "connected" : (o.controller.error || "not connected"));
     setDot("side-engine", e ? "good" : "critical", e ? `cycle ${o.engine.cycle}` : (o.engine && o.engine.reason) || "not running");
     return o;

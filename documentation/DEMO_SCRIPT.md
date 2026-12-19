@@ -9,9 +9,8 @@
    ```
 2. Open http://localhost:5000, sign in and choose **Live Demo**.
 3. First time only: press **Create it** to add the website policy.
-4. Open **Options**: tick **Normal visitors browsing** and **Keep blocked until I unblock**, and untick **Adaptive detection**.
-5. If the attacker is still blocked from practice, press **Unblock**. Then set **Protection** to **Off**.
-6. Press **Presentation view**. It opens in its own tab. Press **Enter full screen** there.
+4. If the attacker is still blocked from practice, press **Unblock**. Then set **Protection** to **Off**.
+5. Press **Presentation view**. It opens in its own tab. Press **Enter full screen** there.
 
 ## The demo
 
@@ -25,15 +24,15 @@ waits until you press **Next step**, so you can talk as long as you like. **Real
 | 3 | Wait for the attack to end, about 30 s | "Every fake request got through, and real visitors paid for it." |
 | 4 | **Protection: On**, then **Attack website** | "Same attack, same network. Now it detects, decides and blocks by itself. This is slow motion. The real times are printed next to each step." |
 | 5 | Wait for **Recovered** | "The website is loading normally again, and the attacker is still blocked. The rule is on the attacker's own switch, so the traffic never reaches the website." |
-| 6 | Scroll to **Attacking device** | "This is the machine behind it: its address, switch and port, the software it used, and why it was flagged. The switch is counting every packet it drops." |
-| 7 | **Test its access** | "I am asking the blocked machine to open the website now. It cannot." |
-| 8 | **Unblock**, then **Test its access** | "It stays blocked until the administrator decides. Now it can connect again." |
+| 6 | Point at the red box, or scroll to **Attacking device** | "This is the machine behind it: its address, switch and port, the software it used, and why it was flagged. The switch is counting every packet it drops." |
+| 7 | **Test its access** | "I am asking the blocked machine to open the website now." Wait 3 seconds for **Access refused**. "It cannot." |
+| 8 | **Unblock**, then **Test its access** | "It stays blocked until the administrator decides. Now it can connect again." The box says **Access works**. |
 | 9 | **With and without protection**, then **Save as PDF** | "The two runs side by side, and a report to keep." |
 | 10 | Optional, last: **Sneaky attack** (about 1 minute) | "This one stays under the fixed limit. Adaptive detection learned this machine's normal rate and notices the change." |
 
 Missed something? **Replay** shows the last attack again without running a new one.
-Run the sneaky attack last: it turns adaptive detection on, which changes the limit used for later runs.
-Without **Keep blocked until I unblock**, a block ends by itself after the policy time, and repeated blocks last longer.
+There is nothing to set up: visitors start by themselves, each attack uses the right detection method, and a block
+started from this page lasts until you press **Unblock**, even though the policy says 30 seconds.
 
 ## Likely questions
 
@@ -72,5 +71,6 @@ hardly slow anything down.
 ## If something goes wrong
 
 * A button is greyed out: read the line under the buttons, which gives the reason. Usually the last attack is still recovering.
+* **Connection lost** appears at the top: the web page cannot reach SENTRY-NG. Check the Ubuntu window, then stop and start.
 * The website preview is empty: another program may be using port 8080. The rest of the demo still works.
 * Anything else: `sudo bash scripts/sentry.sh stop`, then `start`.

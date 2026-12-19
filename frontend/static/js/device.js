@@ -1,5 +1,5 @@
 /* Device details, shared by Live Demo, Topology, Overview and Mitigation.
- *   SNG.deviceView(data, {onChange, extra})  -> node
+ *   SNG.deviceView(data, {onChange, extra, note})  -> node
  *   SNG.showDevice(ip)                       -> opens the details dialog
  */
 "use strict";
@@ -25,6 +25,7 @@
       el("div", { class: "dev-head" }, [el("h2", { text: d.name }), state,
         el("div", { class: "actions" }, [...(opts.extra || []),
           b ? el("button", { type: "button", class: "primary", id: "btn-unblock", text: "Unblock device", onclick: () => SNG.unblockDevice(d, opts.onChange) }) : ""])]),
+      opts.note || "",
       el("div", { class: "dev-grid" }, [
         box("Identity", kv([["IP address", el("span", { class: "mono", text: d.ip })], ["MAC address", el("span", { class: "mono", text: d.mac })],
           ["Location", `Switch ${d.switch}${d.port ? `, port ${d.port}` : ""}`], ["Role", d.role + (d.protected ? " (protected)" : "")],

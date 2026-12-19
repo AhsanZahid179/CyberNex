@@ -7,7 +7,7 @@
  * and the times printed next to each step are always the measured ones. */
 "use strict";
 (() => {
-  const { api, el, clear, fmtNum, toast, confirmAction, kv, statusPill } = SNG;
+  const { api, el, clear, fmtNum, toast, confirmAction, kv } = SNG;
   const $ = id => document.getElementById(id);
   const NS = "http://www.w3.org/2000/svg";
   const DWELL = 4;  // seconds each step stays on screen in slow playback
@@ -94,31 +94,17 @@
     await api("PUT", "/api/settings", { safe_mode: !on, confirm: true });
     SNG.refreshTopbar();
   }
-  async function startSneaky() {
-    if (state.detection_mode !== "adaptive_baseline") {
-      if (!await confirmAction("Turn on adaptive detection?", "The sneaky attack stays below the fixed limit. Adaptive detection first learns what is normal for each machine, then spots the change.", "Turn on and start")) return null;
-      await api("PUT", "/api/settings", { detection_mode: "adaptive_baseline", confirm: true });
-    }
-    return api("POST", "/api/demo/start", { scenario: "sneaky" });
-  }
   const createPolicy = () => api("POST", "/api/policies", {
     name: "Rydex website protection", target: "web_server", metric: "http_requests_per_second", threshold: 50,
     duration_seconds: 3, response: "temporary_block", block_duration_seconds: 30, enabled: true,
   }).then(() => toast("Website policy created", "success"));
 
   $("btn-flood").onclick = () => act(() => api("POST", "/api/demo/start", { scenario: "flood" }));
-  $("btn-sneaky").onclick = () => act(startSneaky);
+  $("btn-sneaky").onclick = () => act(() => api("POST", "/api/demo/start", { scenario: "sneaky" }));
   $("btn-stop").onclick = () => act(() => api("POST", "/api/demo/stop", {}));
-  $("opt-visitors").onchange = ev => act(() => api("POST", "/api/demo/visitors", { on: ev.target.checked }));
-  $("opt-hold").onchange = ev => act(async () => { await api("PUT", "/api/settings", { hold_blocks: ev.target.checked }); });
-  $("opt-adaptive").onchange = ev => act(async () => {
-    await api("PUT", "/api/settings", { detection_mode: ev.target.checked ? "adaptive_baseline" : "fixed_threshold", confirm: true });
-  });
   $("prot-on").onclick = () => act(() => setProtection(true));
   $("prot-off").onclick = () => act(() => setProtection(false));
   $("btn-print").onclick = () => window.print();
-  document.addEventListener("click", ev => { if (!$("options").contains(ev.target)) $("options").open = false; });
-  document.addEventListener("keydown", ev => { if (ev.key === "Escape") $("options").open = false; });
   if ($("btn-full")) {
     $("btn-full").onclick = async () => {
       try { await (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); }
@@ -138,9 +124,6 @@
       $(id).className = on ? "on" : "";
       $(id).setAttribute("aria-pressed", String(on));
       $(id).disabled = running(r);
-    }
-    for (const [id, on, off] of [["opt-visitors", state.visitors_on, !state.lab], ["opt-hold", state.hold_blocks, running(r)], ["opt-adaptive", adaptive, running(r)]]) {
-      $(id).checked = on; $(id).disabled = off;
     }
     const p = state.policy;
     $("demo-hint").textContent = !running(r) && state.busy ? state.busy
@@ -420,41 +403,56 @@
   }
 
   /* ---------- the device behind the attack ---------- */
-  let device = null, access = null, testing = false, pressing = false, deviceKey = "";
+  let device = null, access = null, testing = false, pressedAt = -1e9, deviceKey = "";
   // these cards are redrawn as numbers change: never swap a button out between press and release
-  for (const id of ["device", "culprit"]) $(id).addEventListener("pointerdown", () => { pressing = true; });
-  for (const ev of ["pointerup", "pointercancel"]) window.addEventListener(ev, () => setTimeout(() => { pressing = false; }, 50));
+  for (const id of ["device", "culprit"]) $(id).addEventListener("pointerdown", () => { pressedAt = performance.now(); });
+  for (const ev of ["pointerup", "pointercancel"]) window.addEventListener(ev, () => setTimeout(() => { pressedAt = -1e9; }, 50));
+  const blockId = () => device && device.block ? device.block.id : 0;
   async function testAccess() {
-    testing = true; access = null; drawDevice(view);
-    try { access = { ...await api("POST", "/api/demo/probe", {}), block: device && device.block ? device.block.id : 0 }; } catch (e) { toast(e.message, "error"); }
+    if (testing) return;
+    const block = blockId();
+    testing = true; access = null; pressedAt = -1e9;
+    drawDevice(view);
+    try { access = { ...await api("POST", "/api/demo/probe", {}), block }; } catch (e) { access = { error: e.message, block }; }
     testing = false;
     drawDevice(view);
   }
+  function accessNote() {
+    if (!testing && !access) return null;
+    const [cls, title, text] = testing ? ["", `${device.name} is trying to open Rydex…`, "This takes up to 3 seconds."]
+      : access.error ? ["warning", "The test could not run", access.error]
+        : access.reached ? ["good", "Access works", `${device.name} opened Rydex in ${ms(access.ms)}.`]
+          : access.block ? ["critical", "Access refused", `${device.name} tried to open Rydex for 3 seconds and got no answer. The switch dropped its request.`]
+            : ["warning", "No answer", `${device.name} is not blocked, but Rydex did not answer within 3 seconds.`];
+    return el("div", { class: `notice access ${cls}` }, [el("strong", { text: title }), el("span", { text })]);
+  }
   function drawDevice(v) {
-    if (pressing) return;
+    if (performance.now() - pressedAt < 1500) return;
     const known = !!v.r && !!v.r.detected_at && !!device, blocked = known && restricted(v.r) && !!device.block;
-    if (access && access.block !== (device && device.block ? device.block.id : 0)) access = null;
-    const key = JSON.stringify([known, blocked, device, access, testing, !!play]);
+    const freed = known && !!v.r.released_at && !device.block;
+    if (access && access.block !== blockId()) access = null;
+    const key = JSON.stringify([known, blocked, freed, device, access, testing, !!play]);
     if (key === deviceKey) return;
     deviceKey = key;
     const focused = document.activeElement ? document.activeElement.id : "";
     const strip = clear($("culprit")), box = clear($("device"));
-    strip.classList.toggle("hidden", !blocked);
+    strip.className = `card culprit ${blocked ? "" : freed ? "freed" : "hidden"}`;
     if (!known) {
       box.append(el("div", { class: "empty" }, [el("strong", { text: "No attacker identified yet" }), "Details of the device appear here once an attack is detected."]));
       return;
     }
     // before the block is shown on the timeline, the device is not shown as blocked either
     const shown = play && !blocked ? { ...device, block: null } : device;
-    const result = access ? statusPill(access.reached ? `Can open Rydex (${ms(access.ms)})` : "Cannot open Rydex", access.reached ? "warning" : "good") : "";
-    const check = () => el("button", { type: "button", class: "small", id: "btn-probe", disabled: testing, text: testing ? "Testing…" : "Test its access", onclick: testAccess });
-    box.append(SNG.deviceView(shown, { onChange: refresh, extra: [result, check()] }));
-    if (blocked) {
-      const b = device.block;
+    const check = id => el("button", { type: "button", id, disabled: testing, text: testing ? "Testing…" : "Test its access", onclick: testAccess });
+    box.append(SNG.deviceView(shown, { onChange: refresh, extra: [check("btn-probe")], note: accessNote() }));
+    if (blocked || freed) {
+      const n = blocked ? device.block.dropped_packets : null;
       strip.append(el("div", { class: "culprit-who" }, [el("strong", { text: device.name }),
         el("span", { class: "mono", text: `${device.ip} · ${device.switch}${device.port ? ` port ${device.port}` : ""}` }),
-        el("span", { text: b.dropped_packets === null || b.dropped_packets === undefined ? "Blocked" : `${b.dropped_packets.toLocaleString()} packets dropped` })]),
-        el("button", { type: "button", class: "primary", id: "btn-unblock-now", text: "Unblock", onclick: () => SNG.unblockDevice(device, refresh) }));
+        el("span", { text: freed ? "Unblocked" : n === null || n === undefined ? "Blocked" : `Blocked · ${n.toLocaleString()} packets dropped` })]),
+        el("div", { class: "culprit-do" }, [check("btn-probe-now"),
+          blocked ? el("button", { type: "button", class: "primary", id: "btn-unblock-now", text: "Unblock", onclick: () => SNG.unblockDevice(device, refresh) }) : null]),
+        accessNote() || "");
     }
     if (focused && $(focused) && document.activeElement !== $(focused)) $(focused).focus({ preventScroll: true });
   }
@@ -469,9 +467,14 @@
     if (key !== reportKey) { reportKey = key; drawReport(view.r); drawCompare(); }
     $("btn-print").classList.toggle("hidden", !(view.r && view.r.ended_at));
   }
+  let visitorsAsked = false;
   async function refresh() {
     const [st, tr] = await Promise.all([api("GET", "/api/demo"), api("GET", "/api/traffic?minutes=2&bucket=1&by=source")]);
     accept(st); traffic = tr;
+    if (st.lab && !st.visitors_on && !visitorsAsked) {  // ordinary visitors are always browsing during the demo
+      visitorsAsked = true;
+      api("POST", "/api/demo/visitors", { on: true }).catch(e => toast(e.message, "error"));
+    }
     const r = last();
     if (r && r.detected_at) device = await api("GET", `/api/devices/${r.source_ip}`);
     drawControls(); drawSite(); draw(); drawCharts(view);

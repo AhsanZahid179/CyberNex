@@ -10,11 +10,11 @@ PAGES = [
     ("dashboard", "/dashboard", "Overview", "dashboard.html", "Live security posture of the lab network"),
     ("topology", "/topology", "Topology", "topology.html", "Switches, hosts and controller as seen live"),
     ("policies", "/policies", "Intents & Policies", "policies.html", "Describe what to protect; SENTRY-NG compiles it"),
-    ("threats", "/threats", "Threat Monitor", "threats.html", "Sources currently under assessment"),
     ("incidents", "/incidents", "Incidents", "incidents.html", "Every detection, decision and outcome"),
     ("mitigations", "/mitigations", "Mitigation", "mitigations.html", "OpenFlow restrictions on the switches"),
     ("analytics", "/analytics", "Analytics", "analytics.html", "Response times and outcomes from real runs"),
     ("audit", "/audit", "Audit & Settings", "audit.html", "Who changed what, and system behaviour"),
+    ("guide", "/guide", "How it works", "guide.html", "The whole project in plain words"),
 ]
 
 
@@ -30,6 +30,13 @@ def _make_view(template, title, endpoint, subtitle):
 
 for endpoint, url, title, template, subtitle in PAGES:
     bp.add_url_rule(url, endpoint, _make_view(template, title, endpoint, subtitle))
+
+
+@bp.route("/threats")
+@login_required
+def threats():
+    """Old address of the Threat Monitor, now the "Happening now" filter on Incidents."""
+    return redirect(url_for("pages.incidents", show="active"))
 
 
 @bp.route("/")

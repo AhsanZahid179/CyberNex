@@ -28,48 +28,35 @@
 
   async function loadSettings() {
     const s = await api("GET", "/api/settings");
-    const f = $("settings").elements;
-    f.poll_interval_seconds.value = s.poll_interval_seconds;
-    f.alert_cooldown_seconds.value = s.alert_cooldown_seconds;
-    f.traffic_retention_hours.value = s.traffic_retention_hours;
     const det = $("s-detect");
     det.value = s.detection_mode || "fixed_threshold";
     det.onchange = async () => {
       const mode = det.value;
       if (mode === "adaptive_baseline" && !await confirmAction("Use adaptive detection?",
-        "Effective thresholds may drop to as low as 50% of each policy threshold for sources whose traffic is far above their learned baseline. Policy thresholds remain the upper limit.",
+        "A machine whose traffic jumps far above its own normal rate can be caught at as little as half the policy limit.",
         "Use adaptive")) { det.value = s.detection_mode || "fixed_threshold"; return; }
       try {
         await api("PUT", "/api/settings", { detection_mode: mode, confirm: true });
         toast(`Detection method: ${mode.replace("_", " ")}`, "success"); await loadSettings(); loadAudit(false);
       } catch (e) { toast(e.message, "error"); det.value = s.detection_mode || "fixed_threshold"; }
     };
-    clear($("safe-state")).append(statusPill(s.safe_mode ? "Safe mode ON" : "Automated enforcement ON", s.safe_mode ? "warning" : "info"));
+    clear($("safe-state")).append(statusPill(s.safe_mode ? "Protection off" : "Protection on", s.safe_mode ? "warning" : "good"));
     const btn = $("safe-toggle");
-    btn.textContent = s.safe_mode ? "Enable automated enforcement…" : "Turn safe mode on";
-    btn.className = s.safe_mode ? "danger" : "primary";
+    btn.textContent = s.safe_mode ? "Turn protection on…" : "Turn protection off";
+    btn.className = s.safe_mode ? "primary" : "";
     btn.onclick = async () => {
       const turningOff = s.safe_mode;
-      if (turningOff && !await confirmAction("Enable automated enforcement?",
-        "SENTRY-NG will install OpenFlow block and rate-limit rules automatically when enabled policies are violated. Protected addresses are never restricted.",
-        "Enable enforcement")) return;
+      if (turningOff && !await confirmAction("Turn protection on?",
+        "SENTRY-NG will block attackers automatically on the switches. The web server and the admin workstation are never blocked.",
+        "Turn on")) return;
       try {
         await api("PUT", "/api/settings", { safe_mode: !s.safe_mode, confirm: true });
-        toast(turningOff ? "Automated enforcement enabled" : "Safe mode on", "success");
+        toast(turningOff ? "Protection is on" : "Protection is off", "success");
         await loadSettings(); await refreshTopbar(); loadAudit(false);
       } catch (e) { toast(e.message, "error"); }
     };
   }
 
-  $("settings").addEventListener("submit", async ev => {
-    ev.preventDefault();
-    const f = ev.target.elements;
-    try {
-      await api("PUT", "/api/settings", { poll_interval_seconds: Number(f.poll_interval_seconds.value),
-        alert_cooldown_seconds: Number(f.alert_cooldown_seconds.value), traffic_retention_hours: Number(f.traffic_retention_hours.value) });
-      toast("Settings saved", "success"); loadAudit(false);
-    } catch (e) { toast(e.message, "error"); }
-  });
   $("a-cat").addEventListener("change", () => { oldest = null; loadAudit(false); });
   $("more").addEventListener("click", () => loadAudit(true));
   loadSettings().then(() => loadAudit(false)).catch(e => toast(e.message, "error"));
