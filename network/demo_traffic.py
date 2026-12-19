@@ -24,6 +24,9 @@ sys.path.insert(0, ROOT)
 from network.traffic import lab_target, parse_profile  # noqa: E402
 
 FLOOD_PATHS = ("/", "/index.php", "/img/logo.png")
+# Truthful names: the flood says what it is. Real attackers can fake this, so it is evidence
+# shown to the administrator and never the reason for a block.
+AGENTS = {"visitor": "Mozilla/5.0 (X11; Linux x86_64) SentryLabVisitor/1.0", "flood": "http-flood-tool/1.0 (python)"}
 MAX_RPS, MAX_SECONDS, MAX_WORKERS = 500, 120, 32
 
 
@@ -55,8 +58,8 @@ class Tally:
         return doc
 
 
-def fetch(conn: http.client.HTTPConnection, path: str) -> None:
-    conn.request("GET", path)
+def fetch(conn: http.client.HTTPConnection, path: str, agent: str) -> None:
+    conn.request("GET", path, headers={"User-Agent": agent})
     resp = conn.getresponse()
     resp.read()
     if resp.status != 200:
@@ -69,7 +72,7 @@ def visitor(a, stop: threading.Event, tally: Tally) -> None:
         t0 = time.perf_counter()
         conn = http.client.HTTPConnection(a.dst, a.port, timeout=4)
         try:
-            fetch(conn, "/")
+            fetch(conn, "/", AGENTS["visitor"])
             tally.add(True, (time.perf_counter() - t0) * 1000)
         except (OSError, http.client.HTTPException):
             tally.add(False, 0)
@@ -96,7 +99,7 @@ def flood_worker(a, n: int, stop: threading.Event, tally: Tally) -> None:
             if conn is None:
                 conn = http.client.HTTPConnection(a.dst, a.port, timeout=2)
             try:
-                fetch(conn, FLOOD_PATHS[i % len(FLOOD_PATHS)])
+                fetch(conn, FLOOD_PATHS[i % len(FLOOD_PATHS)], AGENTS["flood"])
                 tally.add(True, (time.perf_counter() - now) * 1000)
             except (OSError, http.client.HTTPException):
                 tally.add(False, 0)
@@ -104,6 +107,19 @@ def flood_worker(a, n: int, stop: threading.Event, tally: Tally) -> None:
                 conn = None
             i += 1
     if conn is not None:
+        conn.close()
+
+
+def probe(a) -> dict:
+    """One page request, to prove whether this device can reach the website."""
+    t0 = time.perf_counter()
+    conn = http.client.HTTPConnection(a.dst, a.port, timeout=3)
+    try:
+        fetch(conn, "/", AGENTS["flood"])
+        return {"reached": True, "ms": round((time.perf_counter() - t0) * 1000, 1)}
+    except (OSError, http.client.HTTPException):
+        return {"reached": False, "ms": None}
+    finally:
         conn.close()
 
 
@@ -116,7 +132,7 @@ def drop_privileges(uid, gid) -> None:
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("mode", choices=("visitor", "flood"))
+    p.add_argument("mode", choices=("visitor", "flood", "probe"))
     p.add_argument("--dst", type=lab_target, required=True)
     p.add_argument("--port", type=int, default=80)
     p.add_argument("--rps", type=float, default=2)
@@ -133,6 +149,9 @@ def main() -> int:
         if any(not 0 < r <= MAX_RPS or s <= 0 for r, s in a.profile) or sum(s for _, s in a.profile) > MAX_SECONDS:
             p.error(f"profile limits: {MAX_RPS} requests/s, {MAX_SECONDS} s in total")
     drop_privileges(a.uid, a.gid)
+    if a.mode == "probe":
+        print(json.dumps(probe(a)), flush=True)
+        return 0
 
     stop, tally = threading.Event(), Tally()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())

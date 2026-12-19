@@ -88,8 +88,8 @@ document.body.dataset.ownTopbar = "1";
       mit.append(el("li", {}, [
         el("div", { class: "r-top" }, [
           statusPill(m.kind === "rate_limit" ? "Rate-limited" : "Blocked", m.kind === "rate_limit" ? "warning" : "critical"),
-          el("strong", { class: "r-who", text: who(m) }),
-          el("span", { class: "r-left", text: left === null ? "manual" : `${left}s left` })]),
+          el("button", { class: "link-btn r-who", type: "button", title: "Device details", text: who(m), onclick: () => SNG.showDevice(m.source_ip) }),
+          el("span", { class: "r-left", text: left === null ? "until unblocked" : `${left}s left` })]),
         bar,
         el("div", { class: "r-sub", text: `${m.source_ip} · switch ${m.switch || "?"} · ${m.origin}${m.rate_limit_kbps ? ` · ${m.rate_limit_kbps} kbps` : ""}` })]));
     }

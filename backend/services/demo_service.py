@@ -62,7 +62,7 @@ def busy_reason(session, source_ip: str) -> str | None:
     if session.scalars(select(MitigationAction.id).where(MitigationAction.source_ip == source_ip,
                                                          MitigationAction.status.in_(("pending", "installed")))
                        .limit(1)).first():
-        return "The attacker is still blocked from the last run. Wait until it recovers, then try again."
+        return "The attacker is still blocked. Unblock it to run another attack."
     if session.scalars(select(SecurityIncident.id).where(SecurityIncident.source_ip == source_ip,
                                                          SecurityIncident.closed_at.is_(None)).limit(1)).first():
         return "The last incident is still closing. Try again in a few seconds."
@@ -107,6 +107,8 @@ def report(run: dict, incident: SecurityIncident | None, now: float) -> dict:
         "observed": incident.observed_value if incident else None,
         "limit": incident.threshold if incident else None,
         "switch": mitigation.switch_name if mitigation else None,
+        "mitigation_id": mitigation.id if mitigation else None,
+        "held": bool(mitigation and mitigation.duration_seconds is None),
         "kind": mitigation.kind if mitigation else None,
         "block_seconds": mitigation.duration_seconds if mitigation else None,
         "rule": next(({"cookie": r.cookie, "priority": r.priority} for r in mitigation.flow_rules), None)

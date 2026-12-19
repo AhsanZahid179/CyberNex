@@ -37,8 +37,9 @@ def active_for_source(session, source_ip: str) -> Optional[MitigationAction]:
                            .limit(1)).first()
 
 
-def check_request(kind: str, source_ip: str, duration: int, kbps: Optional[int]) -> tuple:
-    """Validate a mitigation request against the lab topology. Returns (host, switch)."""
+def check_request(kind: str, source_ip: str, duration: Optional[int], kbps: Optional[int]) -> tuple:
+    """Validate a mitigation request against the lab topology. Returns (host, switch).
+    duration None = hold until an administrator releases it (blocks only)."""
     if kind not in ("temporary_block", "rate_limit"):
         raise MitigationError("kind must be temporary_block or rate_limit")
     host = net.host_by_ip(source_ip) if isinstance(source_ip, str) else None
@@ -46,7 +47,10 @@ def check_request(kind: str, source_ip: str, duration: int, kbps: Optional[int])
         raise MitigationError("source must be a known lab host")
     if host.protected:
         raise MitigationError(f"{host.host_id} is a protected host and cannot be restricted")
-    if isinstance(duration, bool) or not isinstance(duration, int) or not DURATION_RANGE[0] <= duration <= DURATION_RANGE[1]:
+    if duration is None:
+        if kind != "temporary_block":
+            raise MitigationError("only a block can be held until it is released")
+    elif isinstance(duration, bool) or not isinstance(duration, int) or not DURATION_RANGE[0] <= duration <= DURATION_RANGE[1]:
         raise MitigationError(f"duration must be {DURATION_RANGE[0]}-{DURATION_RANGE[1]} seconds")
     if kind == "rate_limit":
         lo, hi = R.RATE_LIMIT_KBPS_RANGE
@@ -55,7 +59,7 @@ def check_request(kind: str, source_ip: str, duration: int, kbps: Optional[int])
     return host, net.switch_by_name(host.switch)
 
 
-def install(db, client, *, kind: str, source_ip: str, duration: int, kbps: Optional[int] = None,
+def install(db, client, *, kind: str, source_ip: str, duration: Optional[int], kbps: Optional[int] = None,
             origin: str = "automatic", incident_id: Optional[int] = None, admin=None,
             clock=utcnow) -> MitigationAction:
     host, switch = check_request(kind, source_ip, duration, kbps)
@@ -84,7 +88,10 @@ def install(db, client, *, kind: str, source_ip: str, duration: int, kbps: Optio
     # Automatic mitigations are removed by the engine at expiry; the switch hard_timeout is only a
     # backstop. Manual mitigations are never removed by the engine (recovery rules), so the switch
     # enforces the administrator's duration exactly and reconciliation records the removal.
-    hard_timeout = duration + (BACKSTOP_SECONDS if origin == "automatic" else 0)
+    if duration is None:
+        hard_timeout = R.NO_TIMEOUT
+    else:
+        hard_timeout = duration + (BACKSTOP_SECONDS if origin == "automatic" else 0)
     if kind == "temporary_block":
         result = client.install_block(rule_id, host.ip, dpid_hex, hard_timeout)
     else:
@@ -95,7 +102,8 @@ def install(db, client, *, kind: str, source_ip: str, duration: int, kbps: Optio
         rule = s.get(FlowRule, rule_id)
         now = clock()
         if result.get("ok") and result.get("data", {}).get("verified"):
-            m.status, m.installed_at, m.expires_at = "installed", now, now + timedelta(seconds=duration)
+            m.status, m.installed_at = "installed", now
+            m.expires_at = None if duration is None else now + timedelta(seconds=duration)
             rule.status, rule.installed_at, rule.verified_at = "installed", now, now
             audit.record(s, "mitigation", "mitigation_installed", target=f"mitigation:{m.id}",
                          details={"kind": kind, "source_ip": host.ip, "switch": switch.name, "cookie": rule.cookie,
@@ -130,6 +138,29 @@ def release(db, client, mitigation_id: int, reason: str, admin=None, clock=utcno
         audit.record(s, "mitigation", "mitigation_released", target=f"mitigation:{m.id}",
                      details={"source_ip": m.source_ip, "reason": reason}, actor=admin)
     return True, None
+
+
+def restore_held(db, client, mitigation_id: int) -> bool:
+    """Put a held block back on its switch after a switch or lab restart wiped it."""
+    def active_rules():
+        with db.session() as s:
+            m = s.get(MitigationAction, mitigation_id)
+            if m is None or m.status != "installed" or m.duration_seconds is not None:
+                return None, []
+            return m.source_ip, [(r.id, r.dpid) for r in m.flow_rules if r.status == "installed"]
+    source_ip, rules = active_rules()
+    ok = bool(rules)
+    for rule_id, dpid in rules:
+        result = client.install_block(rule_id, source_ip, dpid, R.NO_TIMEOUT)
+        ok = ok and bool(result.get("ok") and (result.get("data") or {}).get("verified"))
+    if ok and not active_rules()[1]:  # an administrator released it meanwhile: their decision wins
+        for rule_id, dpid in rules:
+            client.remove_rule(rule_id, dpid)
+        return False
+    with db.session() as s:
+        audit.record(s, "mitigation", "held_block_restored" if ok else "held_block_restore_failed",
+                     target=f"mitigation:{mitigation_id}", details={"source_ip": source_ip})
+    return ok
 
 
 def mark_removed_by_switch(session, mitigation: MitigationAction, reason: str) -> None:

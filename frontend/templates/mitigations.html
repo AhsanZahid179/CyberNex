@@ -23,9 +23,10 @@
       <div><label for="e-kind">Action</label><select id="e-kind" name="kind"><option value="temporary_block">Temporary block (drop)</option><option value="rate_limit">Rate limit (OpenFlow meter)</option></select></div>
       <div><label for="e-dur">Duration (seconds)</label><input id="e-dur" name="duration_seconds" type="number" min="10" max="3600" value="60"></div>
       <div id="kbps-field" class="hidden"><label for="e-kbps">Rate limit (kbps)</label><input id="e-kbps" name="rate_limit_kbps" type="number" min="8" max="1000000" value="512"></div>
+      <label class="checkbox"><input type="checkbox" name="until_released">Block until I unblock it</label>
       <div class="actions"><button type="submit" class="danger">{{ icon("lock") }}Restrict source…</button></div>
     </form>
-    <p class="muted small">The rule is installed on the source's ingress switch, read back from the switch to verify it, and removed by the switch itself when the duration ends. Protected hosts (admin workstation, web server) are always refused.</p>
+    <p class="muted small">The rule is installed on the source's ingress switch, read back from the switch to verify it, and removed by the switch itself when the duration ends, unless you chose to keep the block until you unblock it. Protected hosts (admin workstation, web server) are always refused.</p>
   </div>
   <div class="card">
     <div class="card-head"><h2>{{ icon("incidents") }}History</h2><span class="muted small">released, expired and failed</span></div>

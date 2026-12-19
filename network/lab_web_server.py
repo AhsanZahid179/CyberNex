@@ -38,6 +38,7 @@ FALLBACK = (b"<!DOCTYPE html><html><head><meta charset='utf-8'><title>University
 _lock = threading.Lock()
 _counters: dict = {}
 _paths: dict = {}
+_clients: dict = {}  # ip -> first/last request, last User-Agent, bytes sent
 _other = 0
 _started = time.time()
 
@@ -62,7 +63,7 @@ def load_site(site_dir: str = SITE_DIR) -> dict:
 SITE = load_site()
 
 
-def _count(ip: str, path: str = "/") -> None:
+def _count(ip: str, path: str = "/", agent: str = "", size: int = 0) -> None:
     global _other
     try:
         in_lab = ipaddress.ip_address(ip) in LAB_SUBNET
@@ -71,6 +72,9 @@ def _count(ip: str, path: str = "/") -> None:
     with _lock:
         if in_lab:
             _counters[ip] = _counters.get(ip, 0) + 1
+            now = time.time()
+            c = _clients.setdefault(ip, {"first": now, "bytes": 0})
+            c.update(last=now, user_agent="".join(ch for ch in agent[:120] if ch.isprintable()), bytes=c["bytes"] + size)
             seen = _paths.setdefault(ip, {})
             key = path[:80] if path in seen or len(seen) < MAX_PATHS else "(other)"
             seen[key] = seen.get(key, 0) + 1
@@ -98,9 +102,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _respond(self, with_body: bool) -> None:
         path = self.path.split("?", 1)[0].split("#", 1)[0]
-        _count(self.client_address[0], path)
         found = SITE.get(path)
         kind, body = found or ("text/plain; charset=utf-8", b"Not found")
+        _count(self.client_address[0], path, self.headers.get("User-Agent") or "", len(body) if with_body else 0)
         self.send_response(200 if found else 404)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
@@ -125,7 +129,7 @@ def _metrics_snapshot() -> bytes:
     with _lock:
         doc = {"timestamp": time.time(), "mono": time.monotonic(), "started_at": _started,
                "counters": dict(_counters), "paths": {ip: dict(p) for ip, p in _paths.items()},
-               "other": _other}
+               "clients": {ip: dict(c) for ip, c in _clients.items()}, "other": _other}
     return json.dumps(doc).encode()
 
 

@@ -49,6 +49,7 @@ def _state(lab: dict | None, error: str | None = None) -> dict:
             "controller": bool(ctrl.get("connected") and "data" in ctrl),
             "engine": bool(engine["running"]),
             "protection": not settings_service.get_setting(s, "safe_mode", True),
+            "hold_blocks": bool(settings_service.get_setting(s, "hold_blocks", False)),
             "detection_mode": settings_service.get_setting(s, "detection_mode", "fixed_threshold"),
             "policy": {"id": policy.id, "name": policy.name, "limit": policy.threshold,
                        "seconds": policy.duration_seconds, "response": policy.response,
@@ -107,6 +108,17 @@ def start():
 @bp.post("/stop")
 def stop():
     return _command({"cmd": "stop"}, "demo_attack_stopped")
+
+
+@bp.post("/probe")
+def probe():
+    try:
+        answer = demo_service.ask({"cmd": "probe"})
+    except demo_service.DemoUnavailable as exc:
+        return jsonify({"error": str(exc)}), 503
+    if not answer.get("ok"):
+        return jsonify({"error": answer.get("error")}), 409
+    return jsonify({"reached": answer["reached"], "ms": answer["ms"]})
 
 
 @bp.post("/visitors")

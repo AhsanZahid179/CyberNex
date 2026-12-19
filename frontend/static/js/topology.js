@@ -26,6 +26,7 @@
       s("text", { x: w / 2, y: 37, "text-anchor": "middle", class: "node-sub" }, sub));
     if (badge) g.append(s("text", { x: w / 2, y: 62, "text-anchor": "middle", class: "node-badge" }, badge));
     svg.append(g);
+    return g;
   }
 
   function draw(cfg, live, connected, restricted) {
@@ -62,8 +63,10 @@
       const up = seen.ips.has(h.ip) || seen.macs.has(h.mac);
       const r = restricted.get(h.ip);
       const role = r ? "restricted" : h.role === "tester" ? "tester" : h.protected ? "protected" : "";
-      node(svg, x, y, 140, `${h.mn_name} · ${h.host_id}`, h.ip, `${role} ${up ? "" : "down"}`,
+      const g = node(svg, x, y, 140, `${h.mn_name} · ${h.host_id}`, h.ip, `${role} ${up ? "" : "down"}`,
         r ? (r.kind === "rate_limit" ? `RATE-LIMITED ${r.rate_limit_kbps} kbps` : "BLOCKED") : "");
+      g.classList.add("clickable");
+      g.addEventListener("click", () => SNG.showDevice(h.ip));
     }
     clear($("topo-svg")).append(svg);
     return seen;
@@ -88,7 +91,7 @@
     for (const h of t.configured.hosts) {
       const up = seen.ips.has(h.ip) || seen.macs.has(h.mac);
       const r = restricted.get(h.ip);
-      hr.append(el("tr", {}, [el("td", {}, [el("span", { class: "mono", text: h.mn_name }), ` ${h.host_id}`]),
+      hr.append(el("tr", { class: "clickable", tabindex: "0", title: "Device details", onclick: () => SNG.showDevice(h.ip), onkeydown: ev => { if (ev.key === "Enter") SNG.showDevice(h.ip); } }, [el("td", {}, [el("span", { class: "mono", text: h.mn_name }), ` ${h.host_id}`]),
         el("td", { class: "mono", text: h.ip }), el("td", { text: h.switch }),
         el("td", { text: h.role + (h.protected ? " · protected" : "") }),
         el("td", {}, r ? statusPill(r.kind === "rate_limit" ? "Rate-limited" : "Blocked", r.kind === "rate_limit" ? "warning" : "critical")

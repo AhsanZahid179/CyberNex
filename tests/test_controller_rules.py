@@ -76,6 +76,9 @@ class ValidationTests(unittest.TestCase):
 
     def test_ranges_and_types(self):
         self.assertRejected("block", body(hard_timeout=5), "hard_timeout")
+        self.assertRejected("block", body(hard_timeout=False), "hard_timeout")
+        self.assertEqual(R.validate_rule_request("block", body(hard_timeout=0), {1, 2}).hard_timeout, 0)  # held block
+        self.assertRejected("ratelimit", body(hard_timeout=0, kbps=500), "hard_timeout")
         self.assertRejected("block", body(hard_timeout=True), "hard_timeout")
         self.assertRejected("block", body(hard_timeout=60.0), "hard_timeout")
         self.assertRejected("block", body(rule_id=0), "rule_id")

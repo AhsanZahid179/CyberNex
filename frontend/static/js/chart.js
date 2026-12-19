@@ -12,7 +12,7 @@
 
 const SNGChart = (() => {
   const NS = "http://www.w3.org/2000/svg";
-  const COLORS = ["#2563eb", "#0d9488", "#d97706", "#7c3aed", "#db2777", "#65a30d"];  // match .c0-.c5
+  const COLORS = ["#2563eb", "#0d9488", "#d97706", "#7c3aed", "#db2777", "#65a30d", "#dc2626"];  // match .c0-.c6
   let gradientSeq = 0;
   const svgEl = (tag, attrs) => {
     const n = document.createElementNS(NS, tag);
@@ -37,6 +37,8 @@ const SNGChart = (() => {
     const series = (opts.series || [{ name: opts.label || "value", points: opts.points || [] }])
       .map((s, i) => ({ ...s, idx: i, points: (s.points || []).filter(p => Number.isFinite(p.v)) }))
       .filter(s => s.points.length);
+    // a series may ask for a fixed colour (6 = attacker red); otherwise colours follow the order
+    const hue = i => Number.isInteger(series[i].color) ? series[i].color : i % 6;
     if (!series.length) {
       container.append(el("div", { class: "empty" }, [el("strong", { text: opts.emptyTitle || "No measurements yet" }),
         opts.emptyText || ""]));
@@ -59,8 +61,8 @@ const SNGChart = (() => {
 
     const gid = `sng-grad-${++gradientSeq}`;
     const grad = svgEl("linearGradient", { id: gid, x1: 0, x2: 0, y1: 0, y2: 1 });
-    grad.append(svgEl("stop", { offset: "0%", "stop-color": COLORS[0], "stop-opacity": "0.16" }),
-      svgEl("stop", { offset: "100%", "stop-color": COLORS[0], "stop-opacity": "0" }));
+    grad.append(svgEl("stop", { offset: "0%", "stop-color": COLORS[hue(0)], "stop-opacity": "0.16" }),
+      svgEl("stop", { offset: "100%", "stop-color": COLORS[hue(0)], "stop-opacity": "0" }));
     const defs = svgEl("defs");
     defs.append(grad);
     svg.append(defs);
@@ -82,7 +84,7 @@ const SNGChart = (() => {
       const ty = y(opts.threshold);
       svg.append(svgEl("line", { x1: M.l, x2: W - M.r, y1: ty, y2: ty, class: "threshold-line" }));
       const lbl = svgEl("text", { x: W - M.r - 4, y: ty - 5, "text-anchor": "end", class: "threshold-label" });
-      lbl.textContent = `threshold ${fmtNum(opts.threshold)}`;
+      lbl.textContent = `limit ${fmtNum(opts.threshold)}`;
       svg.append(lbl);
     }
 
@@ -93,12 +95,12 @@ const SNGChart = (() => {
         const area = `${d}L${x(pts[pts.length - 1].t).toFixed(1)},${y(0)}L${x(pts[0].t).toFixed(1)},${y(0)}Z`;
         svg.append(svgEl("path", { d: area, class: "series-area", fill: `url(#${gid})` }));
       }
-      svg.append(svgEl("path", { d, class: "series-line", stroke: COLORS[i % COLORS.length] }));
-      if (pts.length === 1) svg.append(svgEl("circle", { cx: x(pts[0].t), cy: y(pts[0].v), r: 3, fill: COLORS[i % COLORS.length] }));
+      svg.append(svgEl("path", { d, class: "series-line", stroke: COLORS[hue(i)] }));
+      if (pts.length === 1) svg.append(svgEl("circle", { cx: x(pts[0].t), cy: y(pts[0].v), r: 3, fill: COLORS[hue(i)] }));
     });
 
     const cross = svgEl("line", { y1: M.t, y2: M.t + ih, class: "crosshair", visibility: "hidden" });
-    const dots = series.map((s, i) => svgEl("circle", { r: 4.5, class: "hover-dot", fill: COLORS[i % COLORS.length], visibility: "hidden" }));
+    const dots = series.map((s, i) => svgEl("circle", { r: 4.5, class: "hover-dot", fill: COLORS[hue(i)], visibility: "hidden" }));
     const hit = svgEl("rect", { x: M.l, y: M.t, width: iw, height: ih, fill: "transparent" });
     svg.append(cross, ...dots, hit);
 
@@ -116,7 +118,7 @@ const SNGChart = (() => {
         const ok = Math.abs(p.t - anchor.t) < 1e-6;
         dots[i].setAttribute("visibility", ok ? "visible" : "hidden");
         if (ok) { dots[i].setAttribute("cx", px); dots[i].setAttribute("cy", y(p.v)); }
-        rows.push(el("div", { class: `row c${i % COLORS.length}` }, [el("span", { class: "sw" }),
+        rows.push(el("div", { class: `row c${hue(i)}` }, [el("span", { class: "sw" }),
           series.length > 1 ? `${s.name}: ` : "", el("span", { class: "v", text: ok ? fmtNum(p.v, 2) : "0" }), ` ${opts.unit || ""}`]));
       });
       clear(tip).append(el("div", { class: "muted", text: new Date(anchor.t * 1000).toLocaleTimeString() }), ...rows);
@@ -131,7 +133,7 @@ const SNGChart = (() => {
 
     if (opts.legend !== false && series.length > 1) {
       container.append(el("div", { class: "chart-legend" }, series.map((s, i) =>
-        el("span", { class: `c${i % COLORS.length}` }, [el("i"), s.name]))));
+        el("span", { class: `c${hue(i)}` }, [el("i"), s.name]))));
     }
 
     const head = [el("th", { text: "Time" }), ...series.map(s => el("th", { class: "num", text: series.length > 1 ? s.name : (opts.unit || "Value") }))];

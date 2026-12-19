@@ -6,7 +6,7 @@ no command, address or rate is ever accepted from outside.
 
 One JSON line in, one JSON document out:
     {"cmd": "status"} | {"cmd": "start", "scenario": "flood", "protection": true}
-    {"cmd": "stop"}   | {"cmd": "visitors", "on": true}
+    {"cmd": "stop"}   | {"cmd": "visitors", "on": true} | {"cmd": "probe"}
 """
 from __future__ import annotations
 
@@ -188,6 +188,16 @@ class DemoControl:
             proc = self.attack_proc
         self._terminate(proc)
 
+    def probe(self) -> dict:
+        """Ask the attacking device to open the website once. Answers within about 4 s."""
+        found = []
+        proc, reader = self._start(ATTACKER, ["probe"], found.append)
+        reader.join(6)
+        self._terminate(proc)
+        if not found:
+            raise DemoError("the access check gave no answer")
+        return found[0]
+
     def status(self) -> dict:
         with self.lock:
             visitors = list(self.visitor_points)
@@ -217,6 +227,8 @@ class DemoControl:
         try:
             if cmd == "start":
                 self.start(request.get("scenario"), request.get("protection") is True)
+            elif cmd == "probe":
+                return {"ok": True, **self.probe()}
             elif cmd == "stop":
                 self.stop()
             elif cmd == "visitors":

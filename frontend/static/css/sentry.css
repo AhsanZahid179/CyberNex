@@ -538,3 +538,49 @@ button.attack:hover { background: var(--critical-ink); border-color: var(--criti
 #report details { margin-top: 14px; }
 #report summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 14px; }
 table.compare td.num { font-weight: 700; font-size: 16px; }
+.c6 { --c: #dc2626; }
+
+/* ================= device details ================= */
+.device-card { border: 2px solid var(--border-strong); }
+.device-card:has(.dev.blocked) { border-color: var(--critical); }
+.dev-head { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 16px; }
+.dev-head h2 { font-size: 20px; }
+.dev-head .actions { margin: 0 0 0 auto; justify-content: flex-end; }
+.dev-grid { display: grid; gap: 18px 32px; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); }
+.dev-grid h3 { margin-bottom: 10px; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--text-2); }
+.dev .kv { grid-template-columns: 96px minmax(0, 1fr); gap: 7px 12px; }
+.dev .kv dd { overflow-wrap: anywhere; font-size: 14.5px; }
+.dev-signs { margin: 0; padding-left: 20px; }
+.dev-signs li { margin-bottom: 7px; }
+.dev-drop { font-size: 32px; font-weight: 750; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--critical-ink); }
+.topo .clickable { cursor: pointer; }
+.topo .clickable:hover .node-box { stroke-width: 3; }
+.restrictions .r-who { font-size: 15px; justify-content: flex-start; }
+.demo-options { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.demo-options .demo-hint { flex: 1; min-width: 280px; }
+.demo-options .checkbox { margin: 0; }
+
+/* full screen: the demo without the menu */
+.present .shell { grid-template-columns: 1fr; background: none; }
+.present .sidebar, .present .user-menu, .present .subtitle { display: none; }
+.present .topbar { padding: 10px 28px; }
+.present .content { max-width: none; padding: 18px 28px 40px; gap: 18px; }
+.present .track p { font-size: 16px; }
+
+/* "Save as PDF": only the device, the report and the comparison */
+@media print {
+  .shell { display: block; background: none; }
+  .sidebar, .topbar-status, .user-menu, .toast-stack, .demo-controls, .demo-main, #demo-setup, .device-card .actions, #btn-print, #report-link { display: none !important; }
+  .content > section:not(:has(.printable)):not(.device-card):not(:has(.track)) { display: none; }
+  body { background: #fff; }
+  .topbar { position: static; padding: 0 0 10px; }
+  .page-demo .topbar .subtitle { display: none; }
+  .page-demo .topbar h1 { font-size: 0; }
+  .page-demo .topbar h1::after { content: "SENTRY-NG attack report"; font-size: 24px; }
+  .track { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .track-title { font-size: 14px; }
+  .track p { font-size: 12px; min-height: 0; }
+  .content { padding: 12px 0; max-width: none; }
+  .grid.two { grid-template-columns: 1fr; }
+  .card { box-shadow: none; break-inside: avoid; }
+}

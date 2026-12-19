@@ -145,7 +145,8 @@ class SecurityEngine:
         self._store_traffic(switch_reading, server_reading)
 
         ctx = EngineContext(now=now, safe_mode=safe_mode,
-                            controller_connected=report.controller_connected and connected_switches > 0)
+                            controller_connected=report.controller_connected and connected_switches > 0,
+                            hold_blocks=bool(settings.get("hold_blocks", False)))
         for policy in policies:
             for source, obs in self._observations(policy, switch_reading, server_reading):
                 report.observations += 1
@@ -181,6 +182,11 @@ class SecurityEngine:
                 if ip == target.ip:
                     continue
                 yield ip, Observation(srv.timestamp, rps, srv.interval, srv.complete.get(ip, False))
+            # After a lab restart the server has no counter for an earlier attacker. No requests is a
+            # real zero, so its incident can still close.
+            for h in net.HOSTS:
+                if h.ip != target.ip and h.ip not in srv.rps and (policy["id"], h.ip) in self._open_keys_cache:
+                    yield h.ip, Observation(srv.timestamp, 0.0, srv.interval, True)
             return
         if sw is None or sw.interval is None:
             return
@@ -335,11 +341,15 @@ class SecurityEngine:
                     notes = (" " + "; ".join(decision.notes)) if decision.notes else ""
                     inc.explanation = decision.explanation + notes + " Rule installed and verified on the switch."
                     self.registry.add(ActiveMitigation(m.id, m.source_ip, MitigationKind(kind), m.switch_name,
-                                                       installed_at=now, expires_at=now + m.duration_seconds,
-                                                       origin=Origin.AUTOMATIC, policy_id=policy["id"],
+                                                       installed_at=now,
+                                                       expires_at=now + m.duration_seconds if m.duration_seconds else None,
+                                                       # a held block is the administrator's to lift, never recovery's
+                                                       origin=Origin.AUTOMATIC if m.duration_seconds else Origin.MANUAL,
+                                                       policy_id=policy["id"],
                                                        incident_id=incident_id))
                     self.detector.forget(source=assessment.source)
-                    LOG.info("mitigation %s installed: %s %s for %ss", m.id, kind, m.source_ip, m.duration_seconds)
+                    LOG.info("mitigation %s installed: %s %s %s", m.id, kind, m.source_ip,
+                             f"for {m.duration_seconds}s" if m.duration_seconds else "until released")
                 else:
                     inc.decision = "failed"
                     inc.explanation = decision.explanation + f" Installing the rule FAILED: {m.error}"
@@ -426,13 +436,16 @@ class SecurityEngine:
                 live[f["cookie"]] = dpid_hex
         reachable = set((data.get("switches") or {}).keys())
         grace = self._now_dt() - timedelta(seconds=5)
+        held = []  # held blocks missing from their switch
         with self.db.session() as s:
             installed = s.scalars(select(FlowRule).where(FlowRule.status == "installed")).all()
             known = {r.cookie for r in installed}
             for r in installed:
                 if r.dpid in reachable and r.cookie not in live and r.installed_at and _aware(r.installed_at) < grace:
                     m = r.mitigation
-                    if m is not None and m.status == "installed":
+                    if m is not None and m.status == "installed" and m.duration_seconds is None:
+                        held.append(m.id)
+                    elif m is not None and m.status == "installed":
                         removed = [x for x in data.get("removed_by_switch", []) if x.get("cookie") == r.cookie]
                         reason = "switch_" + removed[-1]["reason"] if removed else "missing_on_switch"
                         mitigation_service.mark_removed_by_switch(s, m, reason)
@@ -450,6 +463,9 @@ class SecurityEngine:
                 if row is not None and row.status == "pending":
                     continue  # install in progress
                 orphans.append((rule_id, dpid, cookie))
+        for mitigation_id in held:
+            LOG.warning("held block %s was missing on its switch: %s", mitigation_id,
+                        "restored" if mitigation_service.restore_held(self.db, self.client, mitigation_id) else "not restored")
         for rule_id, dpid, cookie in orphans:
             res = self.client.remove_rule(rule_id, dpid)
             with self.db.session() as s:

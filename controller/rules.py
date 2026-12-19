@@ -40,6 +40,7 @@ PRIO_RATE_LIMIT = 1000
 PRIO_BLOCK = 2000
 
 HARD_TIMEOUT_RANGE = (10, 7200)
+NO_TIMEOUT = 0  # OpenFlow: the rule stays until it is deleted (blocks only)
 RATE_LIMIT_KBPS_RANGE = (8, 1_000_000)
 MAX_METERS = 1000
 
@@ -148,6 +149,8 @@ def validate_rule_request(kind: str, body: Any, known_dpids: set) -> RuleRequest
             errors.append("rules must be installed on the source host's ingress switch")
 
     hard_timeout = _int_in(body.get("hard_timeout"), *HARD_TIMEOUT_RANGE)
+    if kind == "block" and _int_in(body.get("hard_timeout"), NO_TIMEOUT, NO_TIMEOUT) is not None:
+        hard_timeout = NO_TIMEOUT
     if hard_timeout is None:
         errors.append(f"hard_timeout must be an integer between {HARD_TIMEOUT_RANGE[0]} and {HARD_TIMEOUT_RANGE[1]}")
 

@@ -9,6 +9,7 @@ from database.models import SystemSetting
 # Settings an administrator may change through the UI, with validators.
 EDITABLE = {
     "safe_mode": lambda v: isinstance(v, bool),
+    "hold_blocks": lambda v: isinstance(v, bool),  # blocks stay until an administrator releases them
     "poll_interval_seconds": lambda v: isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 10,
     "alert_cooldown_seconds": lambda v: isinstance(v, int) and not isinstance(v, bool) and 5 <= v <= 600,
     "traffic_retention_hours": lambda v: isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 168,

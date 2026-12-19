@@ -17,7 +17,12 @@
       <button type="button" id="prot-off" aria-pressed="false">Off</button>
     </div>
   </div>
-  <p class="muted small demo-hint" id="demo-hint"></p>
+  <div class="demo-options">
+    <p class="muted small demo-hint" id="demo-hint"></p>
+    <button type="button" class="link-btn hidden" id="btn-fixed">Use the fixed limit</button>
+    <label class="checkbox"><input type="checkbox" id="opt-hold">Keep blocked until I unblock</label>
+    <button type="button" class="small" id="btn-full">Full screen</button>
+  </div>
 </section>
 
 <section class="card">
@@ -39,14 +44,16 @@
   </div>
 </section>
 
+<section class="card device-card hidden" id="device"></section>
+
 <section class="grid two">
   <div class="card"><div class="card-head"><h2>Requests reaching the website</h2></div><div id="chart-rps"></div></div>
   <div class="card"><div class="card-head"><h2>Visitor page load time</h2></div><div id="chart-ms"></div></div>
 </section>
 
 <section class="grid two">
-  <div class="card"><div class="card-head"><h2>Attack report</h2><a class="small hidden" id="report-link" href="/incidents">Incident log</a></div><div id="report"></div></div>
-  <div class="card"><div class="card-head"><h2>With and without protection</h2></div><div id="compare"></div></div>
+  <div class="card printable"><div class="card-head"><h2>Attack report</h2><a class="small hidden" id="report-link" href="/incidents">Incident log</a><button type="button" class="small hidden" id="btn-print">Save as PDF</button></div><div id="report"></div></div>
+  <div class="card printable"><div class="card-head"><h2>With and without protection</h2></div><div id="compare"></div></div>
 </section>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/demo.js') }}"></script>{% endblock %}

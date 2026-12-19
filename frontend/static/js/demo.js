@@ -48,6 +48,17 @@
   $("btn-sneaky").onclick = () => act(startSneaky);
   $("btn-stop").onclick = () => act(() => api("POST", "/api/demo/stop", {}));
   $("btn-visitors").onclick = () => act(() => api("POST", "/api/demo/visitors", { on: !state.visitors_on }));
+  $("btn-fixed").onclick = () => act(async () => { await api("PUT", "/api/settings", { detection_mode: "fixed_threshold" }); });
+  $("opt-hold").onchange = ev => act(async () => { await api("PUT", "/api/settings", { hold_blocks: ev.target.checked }); });
+  $("btn-print").onclick = () => window.print();
+  $("btn-full").onclick = async () => {
+    try { await (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); }
+    catch (_) { toast("Press F11 for full screen", ""); }
+  };
+  document.addEventListener("fullscreenchange", () => {
+    document.body.classList.toggle("present", !!document.fullscreenElement);
+    $("btn-full").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
+  });
   $("prot-on").onclick = () => act(() => setProtection(true));
   $("prot-off").onclick = () => act(() => setProtection(false));
 
@@ -66,8 +77,13 @@
     }
     const p = state.policy;
     $("demo-hint").textContent = !running(r) && state.busy ? state.busy
-      : p ? `Policy: more than ${fmtNum(p.limit)} requests/s for ${p.seconds} s → ${p.response === "temporary_block" ? `block for ${p.block_seconds} s` : SNG.humanize(p.response)}.` : "";
+      : p ? `Policy: more than ${fmtNum(p.limit)} requests/s for ${p.seconds} s → ${p.response === "temporary_block" ? (state.hold_blocks ? "block until you unblock it" : `block for ${p.block_seconds} s`) : SNG.humanize(p.response)}.` : "";
 
+    const adaptive = state.detection_mode === "adaptive_baseline";
+    if (adaptive && p && !(state.busy && !running(r))) $("demo-hint").textContent += ` Adaptive detection is on, so the limit can drop to ${fmtNum(p.limit / 2)}.`;
+    $("btn-fixed").classList.toggle("hidden", !adaptive || running(r));
+    $("opt-hold").checked = state.hold_blocks;
+    $("opt-hold").disabled = running(r);
     const box = clear($("demo-setup"));
     let msg = null, button = null;
     if (!state.lab) msg = state.lab_error;
@@ -103,11 +119,12 @@
       d: r.decided_at ? `Over the limit long enough: ${r.kind === "rate_limit" ? "slow down" : "block"} ${name}.`
         : off && r.detected_at ? "Protection is off: alert only." : "Checking it is sustained, not a short spike." });
     out.push({ t: "Blocked", at: since(r.blocked_at), cls: r.blocked_at ? "good" : off && r.detected_at ? "miss" : r.decided_at ? "now" : "",
-      d: r.blocked_at ? `Rule confirmed on switch ${r.switch} for ${r.block_seconds} s. ${fmtNum(r.requests_failed, 0)} requests failed.`
+      d: r.blocked_at ? `Rule confirmed on switch ${r.switch}${r.held ? "" : ` for ${r.block_seconds} s`}. ${fmtNum(r.requests_failed, 0)} requests failed.`
         : off ? "Nothing was blocked. Every fake request gets through." : "Installing a rule on the attacker's switch." });
-    const left = restricted(r) ? Math.max(0, Math.ceil(r.blocked_at + r.block_seconds - state.now)) : null;
+    const left = restricted(r) && !r.held ? Math.max(0, Math.ceil(r.blocked_at + r.block_seconds - state.now)) : null;
     out.push({ t: "Recovered", at: r.blocked_at ? since(r.closed_at) : "", cls: r.closed_at && r.blocked_at ? "good" : r.closed_at && over ? "miss" : r.blocked_at ? "now" : "",
       d: r.closed_at ? (r.blocked_at ? "Block lifted, traffic is normal, incident closed." : "The attack ended by itself.")
+        : restricted(r) && r.held ? "Stays blocked until you unblock it."
         : left !== null ? `Block lifts in ${left} s.` : r.released_at ? "Block lifted. Checking traffic stays normal." : "Normal access returns after the block." });
     return out;
   }
@@ -233,7 +250,8 @@
   /* ---------- charts, report, comparison ---------- */
   function drawCharts(traffic) {
     const series = traffic.series.filter(x => x.metric === "http_requests_per_second" && x.src_ip)
-      .map(x => ({ name: x.host_id || x.src_ip, points: x.points }));
+      
+      .map(x => ({ name: x.host_id || x.src_ip, points: x.points, color: { "10.0.0.66": 6, "10.0.0.2": 0, "10.0.0.3": 1, "10.0.0.4": 3 }[x.src_ip] }));
     SNGChart.line($("chart-rps"), { series, unit: "requests/s", label: "Requests per second by machine", source: "counted by the web server", legend: true,
       threshold: state.policy ? state.policy.limit : null, emptyTitle: "No requests yet", emptyText: "Start visitors or an attack." });
     SNGChart.line($("chart-ms"), { series: [{ name: "page load time", points: state.visitor_points.filter(p => p.ms !== null).map(p => ({ t: p.t, v: p.ms })) }],
@@ -242,6 +260,7 @@
   function drawReport() {
     const box = clear($("report")), r = last();
     $("report-link").classList.toggle("hidden", !(r && r.incident_id));
+    $("btn-print").classList.toggle("hidden", !(r && r.ended_at));
     if (!r || !r.started_at) {
       box.append(el("div", { class: "empty" }, [el("strong", { text: "No attack yet" }), "The report fills in as the attack happens."]));
       return;
@@ -259,7 +278,7 @@
       ["Failed for the attacker", `${r.requests_failed.toLocaleString()} requests`],
       ["Detected", delta(r.detected_at)],
       ["Blocked", r.blocked_at ? `${delta(r.blocked_at)}, on switch ${r.switch}` : "Not blocked"],
-      ["Access restored", r.released_at ? clock(r.released_at) : "—"],
+      ["Access restored", r.released_at ? clock(r.released_at) : restricted(r) ? "Still blocked" : "—"],
       ["OpenFlow rule", r.rule ? el("span", { class: "mono", text: `cookie 0x${r.rule.cookie} · priority ${r.rule.priority}` }) : "—"],
     ]));
     if (r.explanation) box.append(el("details", {}, [el("summary", { text: "Engine's own explanation" }), el("p", { class: "muted small", text: r.explanation })]));
@@ -286,10 +305,36 @@
       ])])), el("p", { class: "muted small", text: "Latest complete run of each, measured by client_2, which shares the attacker's link." }));
   }
 
+  /* ---------- the device behind the attack ---------- */
+  let access = null;  // result of the last access check, and the block state it was made in
+  let testing = false, pressing = false;
+  // the card is redrawn every second: never swap a button out between press and release
+  $("device").addEventListener("pointerdown", () => { pressing = true; });
+  for (const ev of ["pointerup", "pointercancel"]) window.addEventListener(ev, () => setTimeout(() => { pressing = false; }, 50));
+  async function drawDevice(r) {
+    const box = $("device"), show = !!r && !!r.detected_at;
+    box.classList.toggle("hidden", !show);
+    if (!show) { clear(box); access = null; return; }
+    const d = await api("GET", `/api/devices/${r.source_ip}`);
+    if (pressing) return;
+    if (access && access.block !== (d.block ? d.block.id : 0)) access = null;
+    const check = el("button", { type: "button", class: "small", id: "btn-probe", disabled: testing, text: testing ? "Testing…" : "Test its access", onclick: async ev => {
+      testing = true; access = null; ev.target.disabled = true; ev.target.textContent = "Testing…";
+      try { access = { ...await api("POST", "/api/demo/probe", {}), block: d.block ? d.block.id : 0 }; } catch (e) { toast(e.message, "error"); }
+      testing = false;
+      drawDevice(r);
+    } });
+    const focused = box.contains(document.activeElement) ? document.activeElement.id : "";
+    clear(box).append(SNG.deviceView(d, { onChange: refresh, extra: [check,
+      access ? SNG.statusPill(access.reached ? `Can open Rydex (${ms(access.ms)})` : "Cannot open Rydex", access.reached ? "warning" : "good") : ""] }));
+    if (focused && $(focused)) $(focused).focus({ preventScroll: true });
+  }
+
   async function refresh() {
     const [st, traffic] = await Promise.all([api("GET", "/api/demo"), api("GET", "/api/traffic?minutes=2&bucket=1&by=source")]);
     state = st;
     drawControls(); drawTrack(); drawMap(); drawSite(); drawCharts(traffic);
+    await drawDevice(last());
     const key = JSON.stringify(state.runs.map(({ points, ...r }) => r));  // keep an opened explanation open
     if (key !== reportKey || !reportKey) { reportKey = key; drawReport(); drawCompare(); }
   }

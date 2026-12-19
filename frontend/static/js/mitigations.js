@@ -5,7 +5,7 @@
   const KIND = { temporary_block: "Block", rate_limit: "Rate limit" };
 
   function ttl(m) {
-    if (!m.expires_at) return el("span", { class: "muted", text: "—" });
+    if (!m.expires_at) return el("strong", { text: m.status === "installed" ? "Until you unblock it" : "—" });
     const total = m.duration_seconds || 1;
     const left = Math.max(0, Math.round((new Date(m.expires_at) - Date.now()) / 1000));
     const bar = el("div", { class: "bar" }, el("span"));
@@ -19,9 +19,9 @@
     const active = clear($("active-rows"));
     if (!data.active.length) active.append(emptyRow(8, "No active restrictions", "Sources restricted automatically or manually appear here."));
     for (const m of data.active) {
-      const release = el("button", { class: "small danger", type: "button", text: "Release…" });
+      const release = el("button", { class: "small danger", type: "button", text: "Unblock…" });
       release.addEventListener("click", async () => {
-        if (!await confirmAction("Release restriction?", `Remove the ${KIND[m.kind].toLowerCase()} rule for ${m.source_ip} on ${m.switch}. Traffic from this source will be forwarded again.`, "Release")) return;
+        if (!await confirmAction("Unblock this device?", `Remove the ${KIND[m.kind].toLowerCase()} rule for ${m.source_ip} on ${m.switch}. Traffic from this source will be forwarded again.`, "Unblock")) return;
         release.disabled = true;
         try { await api("POST", `/api/mitigations/${m.id}/release`, { confirm: true }); toast(`Released ${m.source_ip}`, "success"); }
         catch (e) { toast(e.message, "error"); }
@@ -29,7 +29,7 @@
       });
       const verified = m.rules.length && m.rules.every(r => r.verified_at);
       active.append(el("tr", {}, [
-        el("td", { class: "mono", text: m.source_ip }),
+        el("td", {}, el("button", { class: "link-btn", type: "button", title: "Device details", text: `${m.source_host || "device"} · ${m.source_ip}`, onclick: () => SNG.showDevice(m.source_ip) })),
         el("td", {}, statusPill(KIND[m.kind] + (m.rate_limit_kbps ? ` · ${m.rate_limit_kbps} kbps` : ""), m.kind === "rate_limit" ? "warning" : "critical")),
         el("td", { text: m.switch || "—" }), el("td", {}, el("span", { class: "tag", text: m.origin })),
         el("td", { text: fmtTime(m.installed_at) }), el("td", {}, ttl(m)),
@@ -64,11 +64,13 @@
     ev.preventDefault();
     const f = ev.target.elements;
     const body = { source_ip: f.source_ip.value, kind: f.kind.value, duration_seconds: Number(f.duration_seconds.value), confirm: true };
+    const hold = body.kind === "temporary_block" && f.until_released.checked;
+    if (hold) { delete body.duration_seconds; body.until_released = true; }
     if (body.kind === "rate_limit") body.rate_limit_kbps = Number(f.rate_limit_kbps.value);
     if (!body.source_ip) { toast("Choose a lab host", "error"); return; }
-    if (!(body.duration_seconds >= 10 && body.duration_seconds <= 3600)) { toast("Duration must be 10–3600 seconds", "error"); return; }
+    if (!hold && !(body.duration_seconds >= 10 && body.duration_seconds <= 3600)) { toast("Duration must be 10–3600 seconds", "error"); return; }
     const what = body.kind === "rate_limit" ? `rate limit to ${body.rate_limit_kbps} kbps` : "block (drop all IPv4)";
-    if (!await confirmAction("Restrict source?", `Install a ${what} rule for ${body.source_ip} on its ingress switch for ${body.duration_seconds} s.`, "Restrict")) return;
+    if (!await confirmAction("Restrict source?", `Install a ${what} rule for ${body.source_ip} on its ingress switch ${hold ? "until you unblock it" : `for ${body.duration_seconds} s`}.`, "Restrict")) return;
     try { const m = await api("POST", "/api/mitigations", body); toast(`${KIND[m.kind]} installed on ${m.switch} and verified`, "success"); }
     catch (e) { toast(e.message, "error"); }
     load();

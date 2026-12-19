@@ -361,16 +361,19 @@ def manual_mitigation():
     body = _json_body()
     if body.get("confirm") is not True:
         return jsonify({"errors": [{"field": "confirm", "message": "manual enforcement must be confirmed"}]}), 400
-    allowed = {"source_ip", "kind", "duration_seconds", "rate_limit_kbps", "confirm"}
+    allowed = {"source_ip", "kind", "duration_seconds", "rate_limit_kbps", "until_released", "confirm"}
     unknown = sorted(set(body) - allowed)
     if unknown:
         return jsonify({"errors": [{"field": k, "message": "unknown field"} for k in unknown]}), 400
     kind = body.get("kind")
+    duration = None if body.get("until_released") is True else body.get("duration_seconds", 0)
+    if duration is None and body.get("until_released") is not True:
+        duration = 0  # an explicit null is a mistake, not a request for a permanent block
     try:
-        mitigation_service.check_request(kind, body.get("source_ip"), body.get("duration_seconds"),
+        mitigation_service.check_request(kind, body.get("source_ip"), duration,
                                          body.get("rate_limit_kbps") if kind == "rate_limit" else None)
         m = mitigation_service.install(_db(), current_app.extensions["sentry_controller"], kind=kind,
-                                       source_ip=body["source_ip"], duration=body["duration_seconds"],
+                                       source_ip=body["source_ip"], duration=duration,
                                        kbps=body.get("rate_limit_kbps") if kind == "rate_limit" else None,
                                        origin="manual", admin=current_user)
     except mitigation_service.MitigationError as exc:
@@ -399,6 +402,14 @@ def release_mitigation(mitigation_id):
         return jsonify({"error": err}), status
     with _db().session() as s:
         return jsonify(_mitigation_summary(s.get(MitigationAction, mitigation_id)))
+
+
+@bp.get("/devices/<ip>")
+def device(ip):
+    from backend.services import device_service
+    with _db().session() as s:
+        data = device_service.describe(s, current_app.extensions["sentry_controller"], ip)
+    return jsonify(data) if data else (jsonify({"error": "not a lab device"}), 404)
 
 
 # --- analytics -------------------------------------------------------------------------

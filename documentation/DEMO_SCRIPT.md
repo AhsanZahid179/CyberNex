@@ -9,9 +9,10 @@
    ```
 2. Open http://localhost:5000, sign in and choose **Live Demo**.
 3. First time only: press **Create it** to add the website policy.
-4. In **Audit & Settings**, set detection to the fixed threshold. (The sneaky attack turns adaptive on.)
+4. If the page says adaptive detection is on, press **Use the fixed limit**. (The sneaky attack turns adaptive on.)
 5. Press **Start visitors** and check that the page load time says **Fast**.
-6. Set **Protection** to **Off**.
+6. Tick **Keep blocked until I unblock**.
+7. If the attacker is still blocked from practice, press **Unblock device**. Then set **Protection** to **Off**.
 
 ## The demo
 
@@ -22,12 +23,14 @@
 | 3 | Wait for the attack to end, about 30 s | "Every fake request got through, and real visitors paid for it." |
 | 4 | **Protection: On**, then **Attack website** | "Same attack, same network. Now it detects, decides and blocks by itself." |
 | 5 | Point at the tracker and the map | "The rule is on the attacker's own switch, so the traffic never reaches the website. Visitors are fast again." |
-| 6 | Scroll to the report and the comparison | "Who attacked, how fast, which pages, when it was blocked, and the two runs side by side." |
-| 7 | Wait for **Recovered** | "The block is temporary. It lifts itself and the system checks that traffic is normal." |
-| 8 | Optional, last: **Sneaky attack** (about 1 minute) | "This one stays under the fixed limit. Adaptive detection learned this machine's normal rate and notices the change." |
+| 6 | Scroll to **Device: tester** | "This is the machine behind it: its address, switch and port, the software it used, and why it was flagged. The switch is counting every packet it drops." |
+| 7 | **Test its access** | "I am asking the blocked machine to open the website now. It cannot." |
+| 8 | **Unblock device**, then **Test its access** | "It stays blocked until the administrator decides. Now it can connect again." |
+| 9 | Scroll to the report and comparison, **Save as PDF** | "The two runs side by side, and a report to keep." |
+| 10 | Optional, last: **Sneaky attack** (about 1 minute) | "This one stays under the fixed limit. Adaptive detection learned this machine's normal rate and notices the change." |
 
 Run the sneaky attack last: it turns adaptive detection on, which changes the limit used for later runs.
-Repeated blocks of the same machine can last longer than 30 s. That is deliberate escalation.
+Without **Keep blocked until I unblock**, a block ends by itself after the policy time, and repeated blocks last longer.
 
 ## Likely questions
 
@@ -41,11 +44,16 @@ controls. Flooding the public site would also hit a shared hosting company's ser
 **How does it know the requests are fake?** By rate. One machine sends far more than the policy allows, for several
 seconds in a row. It does not read the content or recognise a bot that browses slowly.
 
+**Can an attacker hide its software name?** Yes. The name is supporting detail for the administrator. The block is
+decided by the measured rate only.
+
+**What if the switch restarts while a machine is blocked?** The engine notices the missing rule and installs it again.
+
 **What about an attack from thousands of machines?** Out of scope. Detection is per source address, so each one
 would have to cross the limit. Detecting the combined load would be the next step.
 
-**Could it block a real visitor?** A short burst does not trigger it, because the rate must stay high. The block is
-temporary, and protected machines such as the server and the admin workstation are never blocked automatically.
+**Could it block a real visitor?** A short burst does not trigger it, because the rate must stay high. The administrator
+can unblock a machine with one click, and protected machines such as the server and the admin workstation are never blocked automatically.
 
 **What does SDN add over a normal firewall?** One controller sees and programs every switch, so the block goes on the
 switch nearest the attacker instead of at the website's door.

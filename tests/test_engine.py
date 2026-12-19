@@ -256,6 +256,40 @@ class EngineScenarioTests(unittest.TestCase):
         self.assertEqual(inc.status, "recovered")
         self.assertIsNotNone(inc.closed_at)
 
+    def _age_rules(self):
+        import database.models as M
+        from datetime import timedelta
+        with self.db.session() as s:
+            for r in s.scalars(select(M.FlowRule)):
+                r.installed_at = r.installed_at - timedelta(seconds=60)
+
+    def test_held_block_stays_until_released_and_survives_a_switch_restart(self):
+        self.add_policy()  # would normally block for 10 s
+        self.set_safe_mode(False)
+        with self.db.session() as s:
+            s.add(SystemSetting(key="hold_blocks", value="true"))
+        self.tick(seconds=2)
+        self.tick(tester_pps=5000, seconds=5)
+        self.tick(seconds=200)  # far beyond the policy duration and the switch backstop
+        m = self.mitigations()
+        self.assertEqual([(x.status, x.duration_seconds, x.expires_at) for x in m], [("installed", None, None)])
+        self.assertEqual(next(iter(self.ctl.installed.values()))["hard_timeout"], 0)
+        self.assertIn("until an administrator unblocks it", self.incidents()[0].explanation)
+
+        self.ctl.installed.clear()  # the switch restarted and lost its rules
+        self._age_rules()
+        self.engine.cycle = 10
+        self.tick(seconds=1)
+        self.assertEqual([r["source_ip"] for r in self.ctl.installed.values()], [TESTER])
+        self.assertEqual(self.mitigations()[0].status, "installed")
+
+        from security import mitigation_service
+        self.assertEqual(mitigation_service.release(self.db, self.ctl, m[0].id, "manual_release"), (True, None))
+        self.engine.cycle = 10  # reconciliation must not bring it back
+        self.tick(seconds=8)
+        self.assertEqual(self.ctl.installed, {})
+        self.assertEqual(self.incidents()[0].status, "recovered")
+
     def test_reoffending_source_gets_escalated_duration(self):
         self.add_policy()
         self.set_safe_mode(False)

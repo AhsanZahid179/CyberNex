@@ -47,6 +47,7 @@ class EngineContext:
     now: float
     safe_mode: bool
     controller_connected: bool
+    hold_blocks: bool = False  # a block stays until an administrator releases it
 
 
 @dataclass(frozen=True)
@@ -114,9 +115,14 @@ class DecisionEngine:
         host = net.host_by_ip(source)
         switch = net.switch_by_name(host.switch)
         duration, level = self._restriction_duration(source, policy["block_duration_seconds"], ctx.now)
+        hold = ctx.hold_blocks and response is ResponseAction.TEMPORARY_BLOCK
+        if hold:
+            duration, level = None, 0
         verb = "temporarily blocked" if response is ResponseAction.TEMPORARY_BLOCK else \
             f"rate-limited to {policy['rate_limit_kbps']} kbps"
-        explanation = f"{prefix} The source will be {verb} for {duration} seconds on switch {switch.name}."
+        explanation = (f"{prefix} The source will be blocked on switch {switch.name} until an administrator unblocks it."
+                       if hold else
+                       f"{prefix} The source will be {verb} for {duration} seconds on switch {switch.name}.")
         decision = Decision(DecisionAction.ENFORCE, explanation=explanation, response=response.value,
                             switch=switch.name, dpid=switch.dpid, duration_seconds=duration,
                             rate_limit_kbps=policy.get("rate_limit_kbps"), escalation_level=level, **base)
