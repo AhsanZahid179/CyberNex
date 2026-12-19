@@ -1,30 +1,38 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% block content %}
-<div class="notice" id="an-note"></div>
-<section class="grid kpis">
-  <div class="card kpi"><div class="label">Mitigation latency (mean)</div><div class="value" id="a-mit">—</div><div class="sub" id="a-mit-sub"></div></div>
-  <div class="card kpi"><div class="label">Restriction duration (mean)</div><div class="value" id="a-res">—</div><div class="sub" id="a-res-sub"></div></div>
-  <div class="card kpi"><div class="label">Rules installed / failed</div><div class="value" id="a-out">—</div><div class="sub">all time</div></div>
+<section class="findings" id="findings" aria-label="What the test runs showed"></section>
+<section class="card">
+  <div class="card-head"><h2>Same heavy attack, with and without protection</h2><span class="muted small" id="exp-gen"></span></div>
+  <div id="versus"></div>
+  <p class="muted small">Averages over the whole 20 s attack, including the seconds before the block.</p>
 </section>
 <section class="card">
-  <div class="card-head"><h2>{{ icon("analytics") }}Experiment summary</h2><span class="muted small" id="exp-gen"></span></div>
-  <p class="muted small">Scenario A (no enforcement) vs Scenario B (SENTRY-NG enforcing), and fixed-threshold vs adaptive detection. Mean ± standard deviation over repeated runs; times are measured from the start of the attack. The tester floods UDP towards the web server across a shaped trunk while client_2 makes HTTP requests and pings, and client_3 sends variable legitimate traffic (false-positive probe).</p>
+  <div class="card-head"><h2>This system so far</h2></div>
+  <div class="grid kpis">
+    <div class="kpi"><div class="label">From alert to block</div><div class="value" id="a-mit">—</div><div class="sub" id="a-mit-sub"></div></div>
+    <div class="kpi"><div class="label">How long blocks lasted</div><div class="value" id="a-res">—</div><div class="sub" id="a-res-sub"></div></div>
+    <div class="kpi"><div class="label">Blocks placed / failed</div><div class="value" id="a-out">—</div><div class="sub">all time</div></div>
+  </div>
+</section>
+<details class="card" id="all-data">
+  <summary>All measurements</summary>
+  <p class="muted small" id="an-note"></p>
+  <p class="muted small">The tester floods the web server with UDP packets. client_2 loads pages and sends pings. client_3 sends ordinary traffic that must not be blocked. Times start at the first attack packet. Values are mean ± standard deviation.</p>
+  <h3>Summary</h3>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Scenario</th><th class="num">Runs</th><th class="num">Detected</th><th class="num">Missed</th><th class="num">False mitig.</th><th class="num">Detection (s)</th><th class="num">Mitigation (s)</th><th class="num">Recovery (s)</th><th class="num">Legit HTTP p95 (ms)</th><th class="num">Legit ping RTT (ms)</th><th class="num">Server rx (kbit/s)</th></tr></thead>
+      <thead><tr><th>Test</th><th class="num">Runs</th><th class="num">Caught</th><th class="num">Missed</th><th class="num">Wrong blocks</th><th class="num">Detected (s)</th><th class="num">Blocked (s)</th><th class="num">Recovered (s)</th><th class="num">Slowest pages (ms)</th><th class="num">Ping (ms)</th><th class="num">Server load (kbit/s)</th></tr></thead>
       <tbody id="sum-rows"></tbody>
     </table>
   </div>
-</section>
-<section class="card">
-  <div class="card-head"><h2>{{ icon("analytics") }}Experiment runs</h2><button type="button" class="small" id="export" disabled>Export CSV</button></div>
+  <div class="card-head"><h3>Every run</h3><button type="button" class="small" id="export" disabled>Export CSV</button></div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Run</th><th>Scenario</th><th>Detector</th><th class="num">Detection (s)</th><th class="num">Mitigation (s)</th><th class="num">Recovery (s)</th><th class="num">Legit HTTP ok</th><th class="num">Legit HTTP p95 (ms)</th><th class="num">Ping loss</th></tr></thead>
+      <thead><tr><th>Run</th><th>Test</th><th>Detector</th><th class="num">Detected (s)</th><th class="num">Blocked (s)</th><th class="num">Recovered (s)</th><th class="num">Pages loaded</th><th class="num">Slowest pages (ms)</th><th class="num">Ping loss</th></tr></thead>
       <tbody id="exp-rows"></tbody>
     </table>
   </div>
-</section>
+</details>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/analytics.js') }}"></script>{% endblock %}

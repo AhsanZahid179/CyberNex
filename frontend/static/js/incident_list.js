@@ -2,7 +2,7 @@
 (() => {
   const { api, el, clear, fmtTime, levelPill, statusPill, emptyRow, toast } = SNG;
   const form = document.getElementById("filters");
-  const STATUS_CLS = { open: "warning", mitigated: "info", suppressed: "warning", recovered: "good", closed: "" };
+  const { RESULT } = window.SNGIncident;
 
   const FILTER = { active: ["active", "1"], critical: ["level", "critical"] };
   let shown = null;
@@ -18,17 +18,16 @@
     shown = key;
     const rows = clear(document.getElementById("incident-rows"));
     if (!items.length) {
-      rows.append(filter && filter[0] === "active" && !q ? emptyRow(7, "Nothing is happening right now", "Attacks in progress appear here.")
-        : emptyRow(7, "No incidents match", params.toString() ? "Try another search or filter." : "No security incidents have been recorded yet."));
+      rows.append(filter && filter[0] === "active" && !q ? emptyRow(6, "Nothing is happening right now", "Attacks in progress appear here.")
+        : emptyRow(6, "No incidents match", params.toString() ? "Try another search or filter." : "No security incidents have been recorded yet."));
       return;
     }
     for (const i of items) {
       const tr = el("tr", { class: "clickable", tabindex: 0 }, [
         el("td", { class: "num", text: i.id }), el("td", { class: "nowrap", text: fmtTime(i.opened_at, true) }),
-        el("td", { class: "mono", text: i.source_ip }),
+        el("td", { class: "nowrap" }, [el("strong", { text: i.source_host || "unknown" }), " ", el("span", { class: "mono muted", text: i.source_ip })]),
         el("td", {}, levelPill(i.threat_level)), el("td", {}, el("div", { class: "clamp", text: i.explanation })),
-        el("td", { text: i.decision + (i.guard ? ` (${i.guard.replace(/_/g, " ")})` : "") }),
-        el("td", {}, statusPill(i.status, STATUS_CLS[i.status])),
+        el("td", {}, statusPill(...(RESULT[i.status] || [i.status, ""]))),
       ]);
       const openIt = () => window.SNGIncident.open(i.id);
       tr.addEventListener("click", openIt);

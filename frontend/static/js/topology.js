@@ -76,9 +76,8 @@
     const [t, mit] = await Promise.all([api("GET", "/api/topology"), api("GET", "/api/mitigations")]);
     const restricted = new Map(mit.active.filter(m => m.status === "installed").map(m => [m.source_ip, m]));
     const connected = t.controller.connected;
-    $("topo-source").textContent = connected
-      ? "Layout: configured lab topology. Switch, host and restriction status: live from the SDN controller and the database."
-      : `Layout: configured lab topology (network/network_config.py). Live status unavailable: ${t.controller.error || "controller not connected"}.`;
+    $("topo-source").classList.toggle("hidden", connected);
+    if (!connected) $("topo-source").textContent = `The controller is offline, so this shows the planned layout only. ${t.controller.error || ""}`;
     const seen = draw(t.configured, t.live, connected, restricted);
 
     const sw = clear($("sw-rows"));

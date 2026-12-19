@@ -4,6 +4,8 @@
 window.SNGIncident = (() => {
   const { api, el, fmtTime, fmtNum, levelPill, statusPill, kv, showDetail, toast, humanize } = SNG;
 
+  const RESULT = { open: ["Being checked", "warning"], mitigated: ["Restricted now", "critical"], suppressed: ["Alert only", "warning"], recovered: ["Recovered", "good"], closed: ["Ended by itself", ""] };
+
   function trail(i) {
     const steps = [];
     const unit = i.metric.endsWith("bits_per_second") ? "bit/s" : i.metric.startsWith("http") ? "req/s" : "pkt/s";
@@ -14,13 +16,13 @@ window.SNGIncident = (() => {
       i.metric.startsWith("http") ? " (reported by the lab web server)." : " (OpenFlow flow counters on its ingress switch)."]);
     steps.push([`Compared with the policy threshold `, el("strong", { text: `${fmtNum(i.threshold, 1)} ${unit}` }),
       i.threat_level === "critical"
-        ? ` and found above it for ${fmtNum(i.sustained_seconds ?? 0, 1)} s of complete, contiguous measurements → `
+        ? ` and found above it for ${fmtNum(i.sustained_seconds ?? 0, 1)} s without a gap → `
         : ` → above the warning level but not sustained long enough for CRITICAL → `,
       levelPill(i.threat_level), "."]);
     const d = i.decision;
     const guard = i.guard ? ` Guard: ${humanize(i.guard)}.` : "";
     const decisionText = {
-      enforce: "Decision: enforce the policy response on the switch.",
+      enforce: "Decision: do what the policy says, on the switch.",
       alert: "Decision: alert only (no enforcement for this level or response).",
       record: "Decision: record only (monitor-only policy).",
       none: "Decision: no action needed.",
@@ -50,7 +52,7 @@ window.SNGIncident = (() => {
     try {
       const i = await api("GET", `/api/incidents/${id}`);
       const body = el("div", {}, [
-        el("div", { class: "actions" }, [levelPill(i.threat_level), statusPill(humanize(i.status), i.status === "mitigated" ? "info" : ""),
+        el("div", { class: "actions" }, [levelPill(i.threat_level), statusPill(...(RESULT[i.status] || [humanize(i.status), ""])),
           el("span", { class: "muted small", text: fmtTime(i.opened_at, true) })]),
         el("p", { text: i.explanation }),
         el("h3", { text: "Decision trail" }),
@@ -58,7 +60,7 @@ window.SNGIncident = (() => {
         el("hr"),
         kv([
           ["Source", el("span", { class: "mono", text: i.source_ip })], ["Destination", i.destination_ip || "—"],
-          ["Detection method", humanize(i.detection_method)],
+          ["Detection method", i.detection_method === "adaptive_baseline" ? "Adaptive" : "Fixed limit"],
           ["Policy", i.policy ? `#${i.policy.id} ${i.policy.name}${i.policy.deleted ? " (deleted)" : ""}` : "—"],
           ["Detected", fmtTime(i.opened_at, true)], ["Closed", fmtTime(i.closed_at, true)],
         ]),
@@ -68,5 +70,5 @@ window.SNGIncident = (() => {
       showDetail(`Incident #${i.id}`, body);
     } catch (e) { toast(e.message, "error"); }
   }
-  return { open };
+  return { open, RESULT };
 })();

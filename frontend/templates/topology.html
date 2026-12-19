@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% block content %}
-<div class="notice" id="topo-source"></div>
+<div class="notice warning hidden" id="topo-source"></div>
 <section class="card topo">
   <div class="card-head"><h2>{{ icon("topology") }}Lab network</h2>
     <div class="legend">
       <span><span class="swatch sw-ctrl"></span>Controller</span>
-      <span><span class="swatch sw-switch"></span>OpenFlow switch</span>
-      <span><span class="swatch sw-protected"></span>Protected host</span>
-      <span><span class="swatch sw-tester"></span>Test host</span>
+      <span><span class="swatch sw-switch"></span>Switch</span>
+      <span><span class="swatch sw-protected"></span>Protected</span>
+      <span><span class="swatch sw-tester"></span>Attacker (test)</span>
       <span><span class="swatch sw-host"></span>Client</span>
-      <span><span class="swatch sw-restricted"></span>Restricted now</span>
-      <span class="muted">Dashed = not reported by controller</span>
+      <span><span class="swatch sw-restricted"></span>Blocked now</span>
+      <span class="muted">Dashed: no traffic seen yet</span>
     </div>
   </div>
   <div id="topo-svg"></div>

@@ -5,12 +5,12 @@
   <div class="card">
     <div class="card-head"><h2>{{ icon("incidents") }}Audit log</h2>
       <select id="a-cat" aria-label="Category">
-        <option value="">All categories</option><option value="auth">Authentication</option><option value="policy">Policy</option>
-        <option value="mitigation">Mitigation</option><option value="settings">Settings</option><option value="controller">Controller</option><option value="system">System</option>
+        <option value="">All categories</option><option value="auth">Sign-in</option><option value="policy">Policy</option>
+        <option value="mitigation">Blocks</option><option value="settings">Settings</option><option value="controller">Controller</option><option value="system">System</option>
       </select>
     </div>
     <div class="table-wrap">
-      <table><thead><tr><th>Time</th><th>Actor</th><th>Category</th><th>Action</th><th>Target</th><th>Client</th><th></th></tr></thead><tbody id="audit-rows"></tbody></table>
+      <table><thead><tr><th>Time</th><th>Who</th><th>Type</th><th>What happened</th><th>About</th><th></th></tr></thead><tbody id="audit-rows"></tbody></table>
     </div>
     <div class="actions"><button type="button" id="more" class="small">Load older</button></div>
   </div>
@@ -22,10 +22,10 @@
     <hr class="muted">
     <label for="s-detect">Detection method</label>
     <select id="s-detect">
-      <option value="fixed_threshold">Fixed limit: the number in the policy</option>
-      <option value="adaptive_baseline">Adaptive: learns what is normal for each machine</option>
+      <option value="fixed_threshold">Fixed limit (from the policy)</option>
+      <option value="adaptive_baseline">Adaptive (learns normal traffic)</option>
     </select>
-    <p class="muted small">Adaptive can react at as little as half the policy limit, never above it. Live Demo picks the right method for each attack by itself.</p>
+    <p class="muted small">Adaptive learns each machine's usual rate. It can react at as little as half the policy limit, never above it. Live Demo picks the right method for each attack by itself.</p>
   </div>
 </section>
 {% endblock %}

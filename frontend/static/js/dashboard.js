@@ -29,10 +29,11 @@ document.body.dataset.ownTopbar = "1";
       act = ["Add a policy", "/policies"];
     } else if (o.open_incidents > 0) {
       state = "warning";
-      title = `${plural(o.open_incidents, "active threat")} under assessment`;
+      title = restricted ? `${plural(restricted, "host")} blocked` : `${plural(o.open_incidents, "possible attack")} being checked`;
       text = o.safe_mode ? "Protection is off: attacks are detected and recorded but not blocked."
-        : restricted ? `${plural(restricted, "host")} blocked or slowed down on the switches.`
-        : "The engine is gathering evidence before deciding.";
+        : restricted ? "The attack was stopped at the switch. Unblock the host when you are ready."
+        : "Waiting to see whether it is a short burst or a real attack.";
+      if (restricted) act = ["See the block", "/mitigations"];
     } else {
       state = o.safe_mode ? "warning" : "good";
       title = o.safe_mode ? "No threats · protection is off" : "Network protected · no threats";
@@ -87,10 +88,10 @@ document.body.dataset.ownTopbar = "1";
       bar.firstChild.style.width = `${share * 100}%`;
       mit.append(el("li", {}, [
         el("div", { class: "r-top" }, [
-          statusPill(m.kind === "rate_limit" ? "Rate-limited" : "Blocked", m.kind === "rate_limit" ? "warning" : "critical"),
+          statusPill(m.kind === "rate_limit" ? "Slowed" : "Blocked", m.kind === "rate_limit" ? "warning" : "critical"),
           el("button", { class: "link-btn r-who", type: "button", title: "Device details", text: who(m), onclick: () => SNG.showDevice(m.source_ip) }),
           el("span", { class: "r-left", text: left === null ? "until unblocked" : `${left}s left` })]),
-        bar,
+        left === null ? "" : bar,
         el("div", { class: "r-sub", text: `${m.source_ip} · switch ${m.switch || "?"} · ${m.origin}${m.rate_limit_kbps ? ` · ${m.rate_limit_kbps} kbps` : ""}` })]));
     }
   }

@@ -7,13 +7,13 @@ bp = Blueprint("pages", __name__)
 PAGES = [
     # (endpoint, url, title, template, subtitle)
     ("demo", "/demo", "Live Demo", "demo.html", "Attack, block, recover"),
-    ("dashboard", "/dashboard", "Overview", "dashboard.html", "Live security posture of the lab network"),
-    ("topology", "/topology", "Topology", "topology.html", "Switches, hosts and controller as seen live"),
-    ("policies", "/policies", "Intents & Policies", "policies.html", "Describe what to protect; SENTRY-NG compiles it"),
-    ("incidents", "/incidents", "Incidents", "incidents.html", "Every detection, decision and outcome"),
-    ("mitigations", "/mitigations", "Mitigation", "mitigations.html", "OpenFlow restrictions on the switches"),
-    ("analytics", "/analytics", "Analytics", "analytics.html", "Response times and outcomes from real runs"),
-    ("audit", "/audit", "Audit & Settings", "audit.html", "Who changed what, and system behaviour"),
+    ("dashboard", "/dashboard", "Overview", "dashboard.html", "Is the network safe right now?"),
+    ("topology", "/topology", "Topology", "topology.html", "Who is connected to what"),
+    ("policies", "/policies", "Intents & Policies", "policies.html", "Tell the network what to protect"),
+    ("incidents", "/incidents", "Incidents", "incidents.html", "Every attack, and what was done about it"),
+    ("mitigations", "/mitigations", "Mitigation", "mitigations.html", "Blocked devices, and blocking one by hand"),
+    ("analytics", "/analytics", "Analytics", "analytics.html", "How well it works, measured"),
+    ("audit", "/audit", "Audit & Settings", "audit.html", "Who changed what, and the main settings"),
     ("guide", "/guide", "How it works", "guide.html", "The whole project in plain words"),
 ]
 

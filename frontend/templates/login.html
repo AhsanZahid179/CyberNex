@@ -10,49 +10,56 @@
 </head>
 <body>
 <div class="login-page">
-  <section class="login-art" aria-hidden="true">
-    <div class="brand">
-      <div class="brand-mark">{{ icon("shield") }}</div>
-      <div>
-        <div class="brand-name">SENTRY<span>-NG</span></div>
-        <div class="brand-sub">Self-defending SDN</div>
-      </div>
+  <section class="login-art">
+    <div class="login-say">
+      <h2>The network that blocks attacks by itself</h2>
+      <p>SENTRY-NG watches every machine, finds the one flooding your website and cuts it off at its own switch.</p>
     </div>
-    <div>
-      <h2>Intent-based defence for <span>software-defined networks</span>.</h2>
-      <p>Describe what must be protected. SENTRY-NG measures traffic at the switches, decides with explainable rules and enforces with verified OpenFlow rules.</p>
-      <ul class="login-points">
-        <li>{{ icon("pulse") }}Switch-measured traffic, never simulated</li>
-        <li>{{ icon("mitigations") }}Blocks and rate limits verified on the switch</li>
-        <li>{{ icon("incidents") }}Every decision explained and audited</li>
-      </ul>
-    </div>
-    <div class="muted small">Isolated lab network · 10.0.0.0/24</div>
+    <svg viewBox="20 20 720 350" role="img" aria-label="An attacker is stopped at the first switch while a visitor reaches the website">
+      <path class="dm-link bad" d="M120 80L300 195"/>
+      <path class="dm-link" d="M120 310L300 195L480 195L650 100"/>
+      <path class="flow bad" d="M120 80L222 145"/>
+      <path class="flow good" d="M120 310L300 195L480 195L650 100"/>
+      <g class="dm-node blocked" transform="translate(40,53)"><rect width="160" height="54" rx="10"/><text class="dm-title" x="80" y="33">Attacker</text></g>
+      <g class="dm-node ok" transform="translate(40,283)"><rect width="160" height="54" rx="10"/><text class="dm-title" x="80" y="33">Visitor</text></g>
+      <g class="dm-node sw" transform="translate(250,168)"><rect width="100" height="54" rx="10"/><text class="dm-title" x="50" y="33">Switch</text></g>
+      <g class="dm-node sw" transform="translate(430,168)"><rect width="100" height="54" rx="10"/><text class="dm-title" x="50" y="33">Switch</text></g>
+      <g class="dm-node ok" transform="translate(565,73)"><rect width="170" height="54" rx="10"/><text class="dm-title" x="85" y="33">Website</text></g>
+      <g class="dm-stop" transform="translate(228,149)"><circle r="15"/><path d="M-6 -6L6 6M6 -6L-6 6"/></g>
+    </svg>
   </section>
   <section class="login-side">
     <div class="login-card">
-      <div class="muted small">Administrator console</div>
+      <div class="brand">
+        <div class="brand-mark">{{ icon("shield") }}</div>
+        <div class="brand-name">SENTRY<span>-NG</span></div>
+      </div>
       <h1>Sign in</h1>
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% for category, message in messages %}
           <div class="flash {{ 'info' if category == 'info' else '' }}" role="alert">{{ message }}</div>
         {% endfor %}
       {% endwith %}
-      <form method="post" action="{{ url_for('auth.login') }}" autocomplete="on">
+      <form method="post" action="{{ url_for('auth.login') }}" autocomplete="on" id="login-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div>
           <label for="username">Username</label>
-          <input id="username" name="username" maxlength="64" required autofocus autocomplete="username">
+          <input id="username" name="username" maxlength="64" required autofocus autocomplete="username" autocapitalize="none" spellcheck="false">
         </div>
         <div>
           <label for="password">Password</label>
-          <input id="password" name="password" type="password" required autocomplete="current-password">
+          <div class="password-box">
+            <input id="password" name="password" type="password" required autocomplete="current-password" aria-describedby="caps">
+            <button type="button" id="show-password" class="hidden" aria-controls="password" aria-pressed="false">Show</button>
+          </div>
+          <p class="caps hidden" id="caps">Caps Lock is on</p>
         </div>
-        <button type="submit" class="primary">Sign in</button>
+        <button type="submit" class="primary" id="login-go">Sign in</button>
       </form>
-      <div class="login-foot">{{ icon("lock") }}Administrator access only. All sign-in attempts are recorded.</div>
+      <p class="login-foot">Only administrators can sign in. A new account is made by the person who runs the system.</p>
     </div>
   </section>
 </div>
+<script src="{{ url_for('static', filename='js/login.js') }}"></script>
 </body>
 </html>
