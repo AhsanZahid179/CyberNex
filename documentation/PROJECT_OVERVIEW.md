@@ -1,4 +1,4 @@
-# SENTRY-NG — Project Overview
+# CYBERNEX — Project Overview
 
 **Full title:** Intent-Based Self-Defending Network Using Software-Defined Networking (SDN)
 **Category:** Next Generation Networking (NGN) · SDN · Network Automation · Cybersecurity
@@ -11,7 +11,7 @@ logic is distributed across individual devices, so a network-wide security inten
 web server from request floods") cannot be expressed once and enforced everywhere.
 
 SDN separates the control plane from the data plane. A logically central controller can observe
-the whole network and program every switch through a standard protocol (OpenFlow). SENTRY-NG uses
+the whole network and program every switch through a standard protocol (OpenFlow). CYBERNEX uses
 this property to build a network that defends itself according to administrator intent.
 
 ## 2. Objectives

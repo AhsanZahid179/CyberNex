@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Run the SENTRY-NG lab network (Mininet + Open vSwitch).
+"""Run the CYBERNEX lab network (Mininet + Open vSwitch).
 
 Must run as root with the system Python (Mininet is installed from apt):
 
-    sudo python3 network/topology.py              # lab with the SENTRY-NG controller (127.0.0.1:6653)
+    sudo python3 network/topology.py              # lab with the CYBERNEX controller (127.0.0.1:6653)
     sudo python3 network/topology.py --standalone # switches act as plain learning switches (no controller)
     sudo python3 network/topology.py --selftest   # build, check reachability, tear down, exit
 

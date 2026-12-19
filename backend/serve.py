@@ -1,4 +1,4 @@
-"""Serve the SENTRY-NG web application with waitress (production WSGI server, not Flask's dev server).
+"""Serve the CYBERNEX web application with waitress (production WSGI server, not Flask's dev server).
 
     .venv/bin/python -m backend.serve
 
@@ -28,7 +28,7 @@ def main() -> int:
         return 2
     app = create_app()
     logging.getLogger("sentry.web").info("serving on http://%s:%d", host, port)
-    serve(app, host=host, port=port, threads=8, ident="SENTRY-NG", clear_untrusted_proxy_headers=True,
+    serve(app, host=host, port=port, threads=8, ident="CYBERNEX", clear_untrusted_proxy_headers=True,
           max_request_body_size=64 * 1024)
     return 0
 

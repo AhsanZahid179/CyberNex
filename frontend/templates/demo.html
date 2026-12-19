@@ -13,9 +13,6 @@
 
 <section class="demo-bar">
   <button type="button" id="btn-flood" class="attack">{{ icon("threats") }}Attack website</button>
-  <button type="button" id="btn-sneaky">Sneaky attack</button>
-  <button type="button" id="btn-group">3 machines</button>
-  <button type="button" id="btn-password">Password guessing</button>
   <button type="button" id="btn-stop" class="hidden">Stop attack</button>
   <p class="demo-hint" id="demo-hint"></p>
   <div class="demo-protect">
@@ -31,13 +28,7 @@
   <div class="story-head">
     <h2 id="headline" aria-live="polite">Loading…</h2>
     <div class="pace">
-      <button type="button" class="small primary hidden" id="btn-next">Next step</button>
       <button type="button" class="small hidden" id="btn-replay">Replay</button>
-      <div class="seg" role="group" aria-label="Playback speed" id="pace">
-        <button type="button" data-pace="step">Step by step</button>
-        <button type="button" data-pace="slow">Slow</button>
-        <button type="button" data-pace="live">Real time</button>
-      </div>
     </div>
   </div>
   <ol class="track" id="track"></ol>

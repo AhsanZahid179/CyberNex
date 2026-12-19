@@ -1,4 +1,4 @@
-# SENTRY-NG experiment summary (mean ± sd)
+# CYBERNEX experiment summary (mean ± sd)
 
 | Scenario | Runs | Detected | FN | FP mitig. | Detection (s) | Mitigation (s) | Recovery (s) | Legit HTTP ok % | Legit HTTP p95 (ms) | Legit ping loss % | Ping RTT (ms) | Server rx (kbit/s) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|

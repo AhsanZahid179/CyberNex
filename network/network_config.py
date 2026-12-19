@@ -1,4 +1,4 @@
-"""Lab topology definition for SENTRY-NG.
+"""Lab topology definition for CYBERNEX.
 
 This module is the single source of truth for the emulated network. The Mininet topology,
 the controller's input validation and the security engine all read from here, so the lab is

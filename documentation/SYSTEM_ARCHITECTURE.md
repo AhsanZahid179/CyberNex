@@ -1,4 +1,4 @@
-# SENTRY-NG — System Architecture (initial design)
+# CYBERNEX — System Architecture (initial design)
 
 Status: **proposed** — will be revised as Phases 2–3 verify assumptions on the real environment.
 
@@ -94,11 +94,11 @@ an incomplete window can raise WARNING but never CRITICAL.
 |---|---|---|
 | 0 | table-miss → controller | controller |
 | 10 | learned L2/L3 forwarding | controller |
-| 100 | QoS / prioritisation | SENTRY-NG managed |
-| 1000 | rate limit (meter) | SENTRY-NG managed |
-| 2000 | block (drop) | SENTRY-NG managed |
+| 100 | QoS / prioritisation | CYBERNEX managed |
+| 1000 | rate limit (meter) | CYBERNEX managed |
+| 2000 | block (drop) | CYBERNEX managed |
 
-- Every managed rule carries a cookie in the SENTRY-NG namespace (high 16 bits fixed,
+- Every managed rule carries a cookie in the CYBERNEX namespace (high 16 bits fixed,
   low bits = DB rule id). Deletes always use `cookie` + `cookie_mask`, so unrelated flows are
   never touched.
 - Temporary rules get `hard_timeout` slightly longer than the planned expiry as a backstop if

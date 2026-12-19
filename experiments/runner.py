@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SENTRY-NG experiment runner (Phase 8). Run as root with the system Python:
+"""CYBERNEX experiment runner (Phase 8). Run as root with the system Python:
 
     sudo python3 experiments/runner.py --runs 5                  # all scenarios
     sudo python3 experiments/runner.py --runs 1 --scenarios B_fixed_flood
@@ -301,7 +301,7 @@ def summarize():
                      f"{fmt(s['legit_http_success_pct'])} | {fmt(s['legit_http_p95_ms'])} | {fmt(s['legit_ping_loss_pct'])} | "
                      f"{fmt(s['legit_ping_rtt_ms'])} | {fmt(s['server_rx_kbps'])} |")
     with open(os.path.join(RESULTS, "summary.md"), "w") as f:
-        f.write("# SENTRY-NG experiment summary (mean ± sd)\n\n" + "\n".join(lines) + "\n")
+        f.write("# CYBERNEX experiment summary (mean ± sd)\n\n" + "\n".join(lines) + "\n")
     print("\n".join(lines))
 
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# SENTRY-NG service manager.  Run with sudo (the lab needs root; everything else runs as the owner).
+# CYBERNEX service manager.  Run with sudo (the lab needs root; everything else runs as the owner).
 #
 #   sudo bash scripts/sentry.sh start   [controller|lab|engine|web|all]   (default all)
 #   sudo bash scripts/sentry.sh stop    [controller|lab|engine|web|all]

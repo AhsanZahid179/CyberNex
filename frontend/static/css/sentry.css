@@ -1,4 +1,4 @@
-/* SENTRY-NG console styles: clean light theme.
+/* CYBERNEX console styles: clean light theme.
  * No inline styles anywhere (CSP style-src 'self'); no web fonts or CDNs (offline lab).
  * Status colours are always paired with a text label or icon, never colour alone. */
 :root {
@@ -526,7 +526,6 @@ button.attack:hover { background: var(--critical-ink); border-color: var(--criti
 #headline.good { color: var(--good-ink); }
 .pace { display: flex; align-items: center; gap: 10px; }
 .pace .small { min-height: 34px; }
-.pace .seg button { font-size: 13px; padding: 5px 12px; }
 .story { padding-bottom: 12px; }
 .pace-note { margin: 4px 0 0; min-height: 1.5em; font-size: 13.5px; color: var(--text-3); }
 .track { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
@@ -697,7 +696,7 @@ details.card[open] > summary { margin-bottom: 16px; }
   .topbar { position: static; padding: 0 0 8px; min-height: 0; }
   .page-demo .subtitle { display: none; }
   .page-demo h1 { font-size: 0; }
-  .page-demo h1::after { content: "SENTRY-NG attack report"; font-size: 22px; }
+  .page-demo h1::after { content: "CYBERNEX attack report"; font-size: 22px; }
   .content, .present .content { padding: 12px 0; max-width: none; gap: 14px; }
   .card { border: 0; padding: 0; }
   .track { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }

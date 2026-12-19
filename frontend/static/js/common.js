@@ -1,4 +1,4 @@
-/* SENTRY-NG shared browser helpers.
+/* CYBERNEX shared browser helpers.
  * Security: all dynamic text is inserted with textContent (never innerHTML), and every
  * state-changing request carries the CSRF token from the page's meta tag. */
 "use strict";
@@ -32,7 +32,7 @@ const SNG = (() => {
       document.getElementById("offline")?.remove();
     } else if (!lostTimer) {
       lostTimer = setTimeout(() => document.body.append(el("div", { id: "offline", class: "notice critical offline", role: "alert" },
-        el("strong", { text: "Connection lost. The numbers on this page are old. Is SENTRY-NG running?" }))), 1500);
+        el("strong", { text: "Connection lost. The numbers on this page are old. Is CYBERNEX running?" }))), 1500);
     }
   }
 
@@ -45,7 +45,7 @@ const SNG = (() => {
     if (method !== "GET") opts.headers["X-CSRFToken"] = csrf;
     if (inputPending) { opts.headers["X-SNG-Activity"] = "1"; inputPending = false; }
     let resp;
-    try { resp = await fetch(url, opts); } catch (e) { connection(false); throw new Error("SENTRY-NG is not answering"); }
+    try { resp = await fetch(url, opts); } catch (e) { connection(false); throw new Error("CYBERNEX is not answering"); }
     connection(true);
     if (resp.status === 401) { goToLogin(); throw new Error("signed out"); }
     let data = null;

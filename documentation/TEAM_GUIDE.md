@@ -1,10 +1,10 @@
-# SENTRY-NG team guide
+# CYBERNEX team guide
 
 Read this once and you can explain the project. For what to click, use `DEMO_SCRIPT.md`.
 
 ## In one sentence
 
-SENTRY-NG is a network that notices an attack on a website and blocks the attacker by itself, in about 4 seconds.
+CYBERNEX is a network that notices an attack on a website and blocks the attacker by itself, in about 4 seconds.
 
 ## The idea
 
@@ -41,12 +41,14 @@ This split is for four people. With fewer, join parts 1 and 2, or 3 and 4.
 
 ## The two newer attacks
 
-* **3 machines.** Three machines send about 35 requests per second each. The limit is 50, so each one alone looks fine.
-  SENTRY-NG adds them up, sees they are over the group limit of 75, and blocks all three. The ordinary visitor stays free.
+* **An attack from 3 machines.** Three machines send about 35 requests per second each. The limit is 50, so each one alone looks fine.
+  CYBERNEX adds them up, sees they are over the group limit of 75, and blocks all three. The ordinary visitor stays free.
 * **Password guessing.** One machine sends 6 wrong passwords per second. That is far below 50 requests, but the website
   counts failed logins and the limit for those is 2 per second.
 
-These two are not part of the 25 recorded runs below.
+The system watches for both by itself. They have no button in the demo, and they are not part of the 25 recorded runs below.
+Counting failed logins needs a policy for it, for example: "Protect the web server: block any host with more than 2 failed
+logins per second for 3 seconds, block it for 30 seconds".
 
 ## Results to quote
 

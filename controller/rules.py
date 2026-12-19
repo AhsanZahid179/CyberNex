@@ -1,7 +1,7 @@
 """Pure logic for the controller's managed-rule API (no OS-Ken import, unit-testable).
 
 Cookie layout (64 bits):
-    high 16 bits  namespace: MANAGED (SENTRY-NG security rules) or FORWARDING (learned flows)
+    high 16 bits  namespace: MANAGED (CYBERNEX security rules) or FORWARDING (learned flows)
     low 48 bits   rule id (managed) / 0 (forwarding)
 
 Deletes of managed rules always match the full cookie with an all-ones mask, so a request can

@@ -1,4 +1,4 @@
-# SENTRY-NG — Intent-Based Self-Defending Network Using SDN
+# CYBERNEX — Intent-Based Self-Defending Network Using SDN
 
 University NGN project: a virtual SDN lab (Mininet + Open vSwitch + an OS-Ken OpenFlow 1.3
 controller) that turns administrator security intents into validated policies, measures real

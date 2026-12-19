@@ -1,4 +1,4 @@
-"""SQLAlchemy models for SENTRY-NG.
+"""SQLAlchemy models for CYBERNEX.
 
 Conventions
 * All timestamps are timezone-aware UTC.
@@ -188,7 +188,7 @@ class FlowRule(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     mitigation_id: Mapped[Optional[int]] = mapped_column(ForeignKey("mitigation_actions.id"), index=True)
     dpid: Mapped[str] = mapped_column(String(16))
-    cookie: Mapped[str] = mapped_column(String(16), unique=True)  # hex, SENTRY-NG namespace
+    cookie: Mapped[str] = mapped_column(String(16), unique=True)  # hex, CYBERNEX namespace
     priority: Mapped[int] = mapped_column(Integer)
     table_id: Mapped[int] = mapped_column(Integer, default=0)
     match_json: Mapped[str] = mapped_column(Text)

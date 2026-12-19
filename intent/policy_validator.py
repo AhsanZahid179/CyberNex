@@ -1,4 +1,4 @@
-"""Deterministic validation of SENTRY-NG security policies.
+"""Deterministic validation of CYBERNEX security policies.
 
 Every policy, whether built in the structured form, produced by the intent parser or edited
 through the API, must pass `validate_policy` before it is stored or used. The validator is

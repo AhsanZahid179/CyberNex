@@ -110,7 +110,7 @@ def main():
     print("== pages and assets")
     for p in PAGES:
         st, _, html = req("GET", p)
-        check(f"page {p} renders", st == 200 and "SENTRY" in html and " style=" not in html, st)
+        check(f"page {p} renders", st == 200 and "CYBERNEX" in html and " style=" not in html, st)
     for a in ["/static/css/sentry.css", "/static/js/common.js", "/static/js/chart.js", "/static/js/dashboard.js"]:
         st, _, _ = req("GET", a)
         check(f"asset {a}", st == 200, st)

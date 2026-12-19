@@ -1,4 +1,4 @@
-/* Minimal SVG line chart for SENTRY-NG (no third-party code; CSP-friendly).
+/* Minimal SVG line chart for CYBERNEX (no third-party code; CSP-friendly).
  * One y-axis per chart, 2px lines with a soft area under the first series, recessive grid,
  * optional dashed threshold, crosshair + tooltip on hover, and a table view so values are
  * never available only as colour/position.

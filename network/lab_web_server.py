@@ -37,7 +37,7 @@ MAX_FORM = 2000  # bytes
 SITE_DIR = os.path.join(ROOT, "network", "site", "rydex")
 MAX_PATHS = 40  # distinct paths remembered per client; the rest are counted as "(other)"
 FALLBACK = (b"<!DOCTYPE html><html><head><meta charset='utf-8'><title>University Web Server (lab)</title></head>"
-        b"<body><h1>University Web Server</h1><p>SENTRY-NG lab service.</p></body></html>")
+        b"<body><h1>University Web Server</h1><p>CYBERNEX lab service.</p></body></html>")
 
 _lock = threading.Lock()
 _counters: dict = {}

@@ -37,8 +37,7 @@
 
   /* ---------- playback ---------- */
   const STEPS = ["attack_at", "detected_at", "decided_at", "blocked_at", "recovered_at"];
-  let pace = "slow", play = null, seenRun = null;
-  try { pace = ["step", "slow", "live"].includes(localStorage.getItem("demoPace")) ? localStorage.getItem("demoPace") : "slow"; } catch (_) { /* storage is off */ }
+  let play = null, seenRun = null;
 
   function events(r) {
     const out = [];
@@ -46,26 +45,25 @@
     return out;
   }
   function startPlay(r) {
-    play = { id: r.id, stage: 0, since: performance.now(), tick: performance.now(), now: r.attack_at, go: false, step: pace === "step" };
+    play = { id: r.id, stage: 0, since: performance.now(), tick: performance.now(), now: r.attack_at };
   }
   function advance() {
     const r = last();
     if (!r) { play = null; return; }
     if (seenRun !== r.id && r.started_at && liveNow() >= r.attack_at) {
       seenRun = r.id;
-      if (running(r) && pace !== "live") startPlay(r);
+      if (running(r)) startPlay(r);
     }
     if (!play) return;
     if (play.id !== r.id) { play = null; return; }
     const t = performance.now(), held = (t - play.since) / 1000, dt = (t - play.tick) / 1000;
     const ev = events(r), next = ev[play.stage + 1];
     play.tick = t;
-    play.ready = next !== undefined;
     if (next === undefined) {  // nothing more has happened yet
       if (held >= DWELL && (play.stage === STEPS.length - 1 || r.ended_at)) { play = null; return; }
       play.now = Math.min(liveNow(), held < DWELL ? play.now + dt * 0.25 : liveNow());
-    } else if (play.step ? play.go : held >= DWELL) {
-      Object.assign(play, { stage: play.stage + 1, since: t, now: Math.max(play.now, next), go: false, ready: ev[play.stage + 2] !== undefined });
+    } else if (held >= DWELL) {
+      Object.assign(play, { stage: play.stage + 1, since: t, now: Math.max(play.now, next) });
     } else {
       play.now = Math.max(play.now, ev[play.stage] + Math.min(held / DWELL, 0.95) * (next - ev[play.stage]));
     }
@@ -83,19 +81,11 @@
   }
   const attacking = v => !!v.r && v.r.status === "running" && v.now >= v.r.attack_at;
 
-  for (const b of $("pace").children) b.onclick = () => {
-    pace = b.dataset.pace;
-    try { localStorage.setItem("demoPace", pace); } catch (_) { /* storage is off */ }
-    if (pace === "live") play = null;
-    else if (play) { play.step = pace === "step"; play.since = performance.now(); }
-    draw();
-  };
-  $("btn-next").onclick = () => { if (play) play.go = true; draw(); };
   $("btn-replay").onclick = () => { const r = last(); if (r && r.attack_at) startPlay(r); draw(); };
 
   /* ---------- controls ---------- */
   async function setProtection(on) {
-    if (on && !await confirmAction("Turn protection on?", "SENTRY-NG will block attackers automatically on the switches.", "Turn on")) return;
+    if (on && !await confirmAction("Turn protection on?", "CYBERNEX will block attackers automatically on the switches.", "Turn on")) return;
     await api("PUT", "/api/settings", { safe_mode: !on, confirm: true });
     SNG.refreshTopbar();
   }
@@ -105,9 +95,6 @@
   }).then(() => toast("Website policy created", "success"));
 
   $("btn-flood").onclick = () => act(() => api("POST", "/api/demo/start", { scenario: "flood" }));
-  $("btn-sneaky").onclick = () => act(() => api("POST", "/api/demo/start", { scenario: "sneaky" }));
-  $("btn-group").onclick = () => act(() => api("POST", "/api/demo/start", { scenario: "group" }));
-  $("btn-password").onclick = () => act(() => api("POST", "/api/demo/start", { scenario: "password" }));
   $("btn-stop").onclick = () => act(() => api("POST", "/api/demo/stop", {}));
   $("prot-on").onclick = () => act(() => setProtection(true));
   $("prot-off").onclick = () => act(() => setProtection(false));
@@ -125,7 +112,8 @@
   function drawControls() {
     const r = last(), ready = state.lab && state.controller && state.engine && !!state.policy;
     const can = ready && !running(r) && !state.busy, adaptive = state.detection_mode === "adaptive_baseline";
-    for (const id of ["btn-flood", "btn-sneaky", "btn-group", "btn-password"]) { $(id).disabled = !can; $(id).classList.toggle("hidden", running(r)); }
+    $("btn-flood").disabled = !can;
+    $("btn-flood").classList.toggle("hidden", running(r));
     $("btn-stop").classList.toggle("hidden", !running(r));
     for (const [id, on] of [["prot-on", state.protection], ["prot-off", !state.protection]]) {
       $(id).className = on ? "on" : "";
@@ -138,8 +126,8 @@
     const box = clear($("demo-setup"));
     let msg = null, button = null;
     if (!state.lab) msg = state.lab_error;
-    else if (!state.controller) msg = "The SDN controller is offline, so nothing can be blocked. Restart SENTRY-NG.";
-    else if (!state.engine) msg = "The security engine is not running, so nothing will be detected. Restart SENTRY-NG.";
+    else if (!state.controller) msg = "The SDN controller is offline, so nothing can be blocked. Restart CYBERNEX.";
+    else if (!state.engine) msg = "The security engine is not running, so nothing will be detected. Restart CYBERNEX.";
     else if (!state.policy) {
       msg = "No policy protects the website yet.";
       button = el("button", { class: "primary small", type: "button", text: "Create it: 50 requests/s", onclick: () => act(createPolicy) });
@@ -206,11 +194,8 @@
       fresh.forEach((li, i) => { if (!box.children[i]) box.append(li); else if (!box.children[i].isEqualNode(li)) box.children[i].replaceWith(li); });
     }
     const r = last();
-    for (const b of $("pace").children) { b.className = b.dataset.pace === pace ? "on" : ""; b.setAttribute("aria-pressed", String(b.dataset.pace === pace)); }
-    $("btn-next").classList.toggle("hidden", !(play && play.step));
-    $("btn-next").disabled = !(play && play.ready);
     $("btn-replay").classList.toggle("hidden", !!play || !r || !r.ended_at || !r.detected_at);
-    $("pace-note").textContent = play ? (play.step ? "Paused at each step. The times shown are the real ones." : "Slow motion. The times shown are the real ones.") : "";
+    $("pace-note").textContent = play ? "Slow motion. The times shown are the real ones." : "";
   }
 
   /* ---------- live map ---------- */

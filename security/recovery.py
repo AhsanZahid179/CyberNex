@@ -1,6 +1,6 @@
 """Registry of active mitigations and expiry/recovery bookkeeping.
 
-The registry is the backend's view of which SENTRY-NG rules should currently exist on the
+The registry is the backend's view of which CYBERNEX rules should currently exist on the
 switches. It decides *what* is due for removal; the controller performs the removal and the
 result is written back.
 

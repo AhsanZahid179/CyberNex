@@ -1,4 +1,4 @@
-"""SENTRY-NG backend application factory.
+"""CYBERNEX backend application factory.
 
 Run (development):
     flask --app backend.app init-db

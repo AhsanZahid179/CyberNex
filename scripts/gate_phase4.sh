@@ -49,7 +49,7 @@ for i in $(seq 1 60); do
 done
 if [ -n "$T_INSTALL" ]; then echo "  rule on s1 after $(python3 -c "print(round($T_INSTALL-$T0,2))") s (flood start -> verified drop rule visible)"; fi
 check "drop rule for 10.0.0.66 installed on s1" "[ -n '$T_INSTALL' ]"
-check "rule carries a SENTRY-NG cookie" "ovs-ofctl -O OpenFlow13 dump-flows s1 table=0 | grep 'nw_src=10.0.0.66' | grep -q 'cookie=0x53e7'"
+check "rule carries a CYBERNEX cookie" "ovs-ofctl -O OpenFlow13 dump-flows s1 table=0 | grep 'nw_src=10.0.0.66' | grep -q 'cookie=0x53e7'"
 check "no rule for the legitimate client" "! ovs-ofctl -O OpenFlow13 dump-flows s2 table=0 | grep -q 'nw_src=10.0.0.3'"
 check "tester -> srv blocked while mitigated" "! $LAB tester -- ping -c2 -W1 10.0.0.10 > /dev/null 2>&1"
 check "client_3 -> srv still served while tester blocked" "$LAB client_3 -- curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://10.0.0.10/ | grep -qx 200"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SENTRY-NG resilience checks (Phase 8). Run as root:  sudo python3 experiments/resilience.py
+"""CYBERNEX resilience checks (Phase 8). Run as root:  sudo python3 experiments/resilience.py
 
 Restarts each component while a real block is active and checks, on the switches and with
 real traffic, what happens:

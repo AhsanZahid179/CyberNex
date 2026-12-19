@@ -2,7 +2,7 @@
 {% block content %}
 <div class="guide">
 <section class="card">
-  <p class="lead">SENTRY-NG is a network that notices an attack on a website and blocks the attacker by itself, in about 4 seconds.</p>
+  <p class="lead">CYBERNEX is a network that notices an attack on a website and blocks the attacker by itself, in about 4 seconds.</p>
   <p>Think of a guard at a building with many doors. The guard counts how often each person comes in. When one person
   comes in far too often, the guard locks the door that person uses. Everyone else keeps walking in as normal.</p>
 </section>
@@ -38,7 +38,7 @@
     <dt>Flood (DoS)</dt><dd>Sending so many requests that real visitors cannot get through.</dd>
     <dt>Fixed limit</dt><dd>The number in the policy, for example 50 requests per second.</dd>
     <dt>Adaptive</dt><dd>The system learns what is normal for each machine, so it can catch an attack that stays under the fixed limit.</dd>
-    <dt>3 machines</dt><dd>An attack shared by several machines, each under the limit. The system also adds up what suspicious machines send together.</dd>
+    <dt>Group attack</dt><dd>An attack shared by several machines, each under the limit. The system also adds up what suspicious machines send together.</dd>
     <dt>Password guessing</dt><dd>One machine tries many wrong passwords. The system counts failed logins, not just requests.</dd>
     <dt>Incident</dt><dd>The record of one attack: what was measured, what was decided and what was done.</dd>
   </dl>

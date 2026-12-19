@@ -49,7 +49,7 @@
     btn.onclick = async () => {
       const turningOff = s.safe_mode;
       if (turningOff && !await confirmAction("Turn protection on?",
-        "SENTRY-NG will block attackers automatically on the switches. The web server and the admin workstation are never blocked.",
+        "CYBERNEX will block attackers automatically on the switches. The web server and the admin workstation are never blocked.",
         "Turn on")) return;
       try {
         await api("PUT", "/api/settings", { safe_mode: !s.safe_mode, confirm: true });

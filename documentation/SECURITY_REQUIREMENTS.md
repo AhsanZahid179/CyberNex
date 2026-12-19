@@ -1,4 +1,4 @@
-# SENTRY-NG — Security Requirements
+# CYBERNEX — Security Requirements
 
 Each requirement has an ID so tests and the final report can refer to it. Status is tracked in
 `IMPLEMENTATION_STATUS.md`. A requirement counts as met only when a test or a recorded manual
@@ -33,7 +33,7 @@ check demonstrates it.
 | NET-05 | Controller accepts only typed actions (block, rate-limit, remove managed rule, QoS); no raw flow-mod passthrough |
 | NET-06 | DPIDs and IPv4 addresses validated against the known topology before any rule is installed |
 | NET-07 | Protected sources (admin workstation, server, gateway/infrastructure) can never be blocked automatically |
-| NET-08 | Managed rules use SENTRY-NG cookies and fixed priorities; deletions always use cookie masks |
+| NET-08 | Managed rules use CYBERNEX cookies and fixed priorities; deletions always use cookie masks |
 | NET-09 | Narrowest match: never wildcard-drop; a block must match at least `eth_type=IPv4, ipv4_src=<single /32>` |
 | NET-10 | Rollback: each install records enough state to remove it exactly; reconciliation removes orphans |
 
@@ -66,4 +66,4 @@ check demonstrates it.
 
 ## 5. Explicit Non-Claims
 - A login page alone is not "secure". Each control above is claimed only once it has been tested.
-- SENTRY-NG is a lab demonstration, not production DDoS protection.
+- CYBERNEX is a lab demonstration, not production DDoS protection.

@@ -1,4 +1,4 @@
-"""SENTRY-NG security engine: one `step()` = one monitoring cycle.
+"""CYBERNEX security engine: one `step()` = one monitoring cycle.
 
     controller stats ─┐
                       ├─► TrafficMeter ─► per-source rates ─► traffic_statistics

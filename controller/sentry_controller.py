@@ -1,4 +1,4 @@
-"""SENTRY-NG SDN controller application (OS-Ken, OpenFlow 1.3).
+"""CYBERNEX SDN controller application (OS-Ken, OpenFlow 1.3).
 
 Responsibilities (and nothing else; policy decisions live in the backend):
 * switch handshake, table layout, table-miss

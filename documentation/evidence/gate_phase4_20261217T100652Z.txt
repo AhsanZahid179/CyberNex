@@ -12,7 +12,7 @@ PASS  tester still reaches srv in safe mode
 safe_mode = off
   rule on s1 after 4.08 s (flood start -> verified drop rule visible)
 PASS  drop rule for 10.0.0.66 installed on s1
-PASS  rule carries a SENTRY-NG cookie
+PASS  rule carries a CYBERNEX cookie
 PASS  no rule for the legitimate client
 PASS  tester -> srv blocked while mitigated
 PASS  client_3 -> srv still served while tester blocked

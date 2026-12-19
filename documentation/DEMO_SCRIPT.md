@@ -1,4 +1,4 @@
-# SENTRY-NG demo script (about 6 minutes)
+# CYBERNEX demo script (about 6 minutes)
 
 ## Before the professor arrives
 
@@ -14,8 +14,8 @@
 
 ## The demo
 
-Choose the speed at the top right of the five steps. **Slow** shows each step for about 4 seconds. **Step by step**
-waits until you press **Next step**, so you can talk as long as you like. **Real time** shows it as it happens.
+The five steps play in slow motion, about 4 seconds each, so there is time to talk. The times printed next to them are
+the real ones.
 
 | Step | Click | Say |
 |---|---|---|
@@ -28,12 +28,9 @@ waits until you press **Next step**, so you can talk as long as you like. **Real
 | 7 | **Test its access** | "I am asking the blocked machine to open the website now." Wait 3 seconds for **Access refused**. "It cannot." |
 | 8 | **Unblock**, then **Test its access** | "It stays blocked until the administrator decides. Now it can connect again." The box says **Access works**. |
 | 9 | **With and without protection**, then **Save as PDF** | "The two runs side by side, and a report to keep." |
-| 10 | Optional, last: **Sneaky attack** (about 1 minute) | "This one stays under the fixed limit. Adaptive detection learned this machine's normal rate and notices the change." |
-| 11 | Optional: **3 machines** | "Each machine stays under the limit, so judged alone none of them would be caught. The system adds them up and blocks all three." Then **Unblock all**. |
-| 12 | Optional: **Password guessing** | "Only 6 requests a second, but every one is a wrong password. The system counts failed logins too." |
 
 Missed something? **Replay** shows the last attack again without running a new one.
-There is nothing to set up: visitors start by themselves, each attack uses the right detection method, and a block
+There is nothing to set up: visitors start by themselves, and a block
 started from this page lasts until you press **Unblock**, even though the policy says 30 seconds.
 
 ## Likely questions
@@ -42,7 +39,7 @@ started from this page lasts until you press **Unblock**, even though the policy
 illustrate which paths are carrying traffic. To prove the block, run this while the attacker is blocked:
 `sudo ovs-ofctl -O OpenFlow13 dump-flows s1 table=0`
 
-**Why not protect the live website on the internet?** SENTRY-NG can only block traffic that crosses switches it
+**Why not protect the live website on the internet?** CYBERNEX can only block traffic that crosses switches it
 controls. Flooding the public site would also hit a shared hosting company's servers.
 
 **What does Recovered mean?** A visitor's page load is measured every second. The step is ticked after two normal
@@ -74,6 +71,6 @@ hardly slow anything down.
 ## If something goes wrong
 
 * A button is greyed out: read the line under the buttons, which gives the reason. Usually the last attack is still recovering.
-* **Connection lost** appears at the top: the web page cannot reach SENTRY-NG. Check the Ubuntu window, then stop and start.
+* **Connection lost** appears at the top: the web page cannot reach CYBERNEX. Check the Ubuntu window, then stop and start.
 * The website preview is empty: another program may be using port 8080. The rest of the demo still works.
 * Anything else: `sudo bash scripts/sentry.sh stop`, then `start`.

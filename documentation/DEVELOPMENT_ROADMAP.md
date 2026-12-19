@@ -1,4 +1,4 @@
-# SENTRY-NG — Development Roadmap
+# CYBERNEX — Development Roadmap
 
 Each phase ends with a **verification gate**. The next phase starts only once the gate passes,
 with evidence recorded in `IMPLEMENTATION_STATUS.md`.

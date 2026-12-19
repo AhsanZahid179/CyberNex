@@ -1,4 +1,4 @@
-# SENTRY-NG — Technology Decisions
+# CYBERNEX — Technology Decisions
 
 Each decision records what we chose, why, and what still has to be verified. "Verify" items are
 not facts yet: they are checked in the phase named.
@@ -15,7 +15,7 @@ not facts yet: they are checked in the phase named.
 | WSL | Not installed | Needs install (admin + likely reboot) |
 | VirtualBox / VMware / Docker | Not installed | — |
 | Git | Not installed on Windows | Use Git inside Ubuntu, or install Git for Windows |
-| Python (Windows) | 3.14.6 with Flask, Flask-SocketIO, eventlet etc. installed globally | Not used for SENTRY-NG; left untouched |
+| Python (Windows) | 3.14.6 with Flask, Flask-SocketIO, eventlet etc. installed globally | Not used for CYBERNEX; left untouched |
 | Node.js, VS Code, winget | Available | Not required by the stack |
 
 ## D1 — Linux environment: WSL2 + Ubuntu 22.04 LTS (on D:)

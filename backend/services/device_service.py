@@ -1,4 +1,4 @@
-"""Everything SENTRY-NG knows about one lab device: identity, location, traffic, evidence, history.
+"""Everything CYBERNEX knows about one lab device: identity, location, traffic, evidence, history.
 
 Sources: lab configuration (name, MAC, switch), the controller (port, last packet, rule and flow
 counters), the lab web server (pages, client software) and the incident database. A source that

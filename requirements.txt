@@ -1,4 +1,4 @@
-# SENTRY-NG backend / dashboard / security engine (Python 3.10+)   ->  .venv
+# CYBERNEX backend / dashboard / security engine (Python 3.10+)   ->  .venv
 # The SDN controller runs in its own venv (.venv-controller): see requirements-controller.txt.
 # Mininet and Open vSwitch come from apt (mininet, openvswitch-switch).
 Flask>=3.0,<4

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start the SENTRY-NG controller: OS-Ken (OpenFlow 1.3 on 127.0.0.1:6653) + REST API (127.0.0.1:8081).
+"""Start the CYBERNEX controller: OS-Ken (OpenFlow 1.3 on 127.0.0.1:6653) + REST API (127.0.0.1:8081).
 
     .venv-controller/bin/python controller/run_controller.py
 

@@ -1,6 +1,6 @@
 """Decision engine: turn a detector assessment into a safe, explainable action.
 
-The detector says *how bad* traffic looks. This module decides *what SENTRY-NG may do about
+The detector says *how bad* traffic looks. This module decides *what CYBERNEX may do about
 it*. Every guard that stops enforcement is reported, so the dashboard can show exactly why a
 CRITICAL source was or was not restricted.
 
