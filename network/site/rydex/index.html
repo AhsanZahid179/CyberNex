@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rydex - Rent A Car</title>
+  <script src="vendor/tailwind.js"></script>
+  <style>
+
+    nav a {
+      position: relative;
+    }
+    nav a::after {
+      content: "";
+      width: 0;
+      height: 2px;
+      background: red;
+      position: absolute;
+      left: 0;
+      bottom: -2px; 
+      transition: 0.3s;
+    }
+    nav a:hover::after {
+      width: 100%;
+    }
+
+    /* Active link */
+    .active-link {
+      color: red !important;
+      text-decoration: underline !important;
+    }
+
+    /* Small and Medium screen home text and background adjustments */
+    @media (max-width: 1023px) {
+      #home h1, #home p {
+        color: white !important;
+      }
+      #home p{
+        font-size: larger !important;
+      }
+      #home {
+        background-position: right !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-white">
+
+  <!-- NAVBAR -->
+  <header class="w-full bg-white fixed top-0 left-0 z-50 shadow">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+      <h1 class="text-3xl font-extrabold">
+        <span class="text-black">RY</span><span class="text-red-600">DEX</span>
+      </h1>
+      <nav>
+        <ul class="hidden md:flex items-center gap-10 text-lg font-semibold">
+          <li><a href="#home" id="nav-home">HOME</a></li>
+          <li><a href="#cars" id="nav-cars">CARS</a></li>
+          <li><a href="#about" id="nav-about">ABOUT</a></li>
+          <li><a href="#contact" id="nav-contact">CONTACT</a></li>
+        </ul>
+        <div class="md:hidden">
+          <button id="menu-btn" class="focus:outline-none">
+            <svg class="w-8 h-8 text-red-600" fill="none" stroke="currentColor" stroke-width="2"
+              viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"></path>
+            </svg>
+          </button>
+        </div>
+      </nav>
+    </div>
+
+    <!-- Mobile Menu -->
+    <div id="mobile-menu" class="hidden md:hidden bg-white border-t">
+      <ul class="flex flex-col text-center gap-4 py-4 text-lg font-semibold">
+        <li><a href="#home">HOME</a></li>
+        <li><a href="#cars">CARS</a></li>
+        <li><a href="#about">ABOUT</a></li>
+        <li><a href="#contact">CONTACT</a></li>
+      </ul>0
+    </div>
+  </header>
+
+  <!-- HOME SECTION -->
+  <section id="home" class="w-full h-screen bg-cover bg-no-repeat bg-right md:bg-left"
+           style="background-image: url('img/Background-home.png');">
+    <div class="max-w-7xl mx-auto h-full flex items-center px-6 md:px-12">
+      <div class="text-left md:w-1/2 sm:w-3/4">
+        <h1 class="text-4xl sm:text-5xl md:text-6xl font-extrabold leading-tight">
+          We Have Everything <br>
+          Your <span class="text-red-600">Car Need</span>
+        </h1>
+        <p class="mt-4 max-w-md">
+          Premium rental cars available anytime, anywhere. Drive with comfort and style.
+        </p>
+        <a href="#cars">
+          <button class="mt-6 bg-red-600 text-white px-6 py-3 rounded-lg text-lg font-semibold hover:bg-black transition">
+            Discover Now
+          </button>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- CARS SECTION -->
+  <section id="cars" class="pt-32 max-w-7xl mx-auto px-6">
+    <h1 class="text-3xl font-extrabold text-center text-red-600 mb-4">Rydex All Cars</h1>
+    <p class="text-center text-gray-600 mb-12">
+      Explore our wide range of premium rental cars, from sports cars to luxury sedans. Find the perfect car for your journey.
+    </p>
+
+    <!-- CAR GRID -->
+    <div id="car-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+      <div class="relative overflow-hidden rounded-lg shadow-lg hover:scale-105 transition">
+        <img src="img/car1.jpg" alt="Porsche 911" class="w-full h-48 object-cover">
+        <div class="absolute bottom-2 left-2 bg-white text-black px-3 py-1 rounded text-sm font-semibold hover:bg-red-600 hover:text-white cursor-pointer">
+          Porsche 911
+        </div>
+        <button class="absolute top-2 right-2 bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700 transition">
+          Book Now
+        </button>
+      </div>
+
+      <div class="relative overflow-hidden rounded-lg shadow-lg hover:scale-105 transition">
+        <img src="img/car2.jpg" alt="Ferrari F8" class="w-full h-48 object-cover">
+        <div class="absolute bottom-2 left-2 bg-white text-black px-3 py-1 rounded text-sm font-semibold hover:bg-red-600 hover:text-white cursor-pointer">
+          Ferrari F8
+        </div>
+        <button class="absolute top-2 right-2 bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700 transition">
+          Book Now
+        </button>
+      </div>
+
+      <div class="relative overflow-hidden rounded-lg shadow-lg hover:scale-105 transition">
+        <img src="img/car3.jpg" alt="Lamborghini Aventador" class="w-full h-48 object-cover">
+        <div class="absolute bottom-2 left-2 bg-white text-black px-3 py-1 rounded text-sm font-semibold hover:bg-red-600 hover:text-white cursor-pointer">
+          Lamborghini 
+        </div>
+        <button class="absolute top-2 right-2 bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700 transition">
+          Book Now
+        </button>
+      </div>
+
+      <div class="relative overflow-hidden rounded-lg shadow-lg hover:scale-105 transition">
+        <img src="img/car4.jpg" alt="BMW M4" class="w-full h-48 object-cover">
+        <div class="absolute bottom-2 left-2 bg-white text-black px-3 py-1 rounded text-sm font-semibold hover:bg-red-600 hover:text-white cursor-pointer">
+          BMW M4
+        </div>
+        <button class="absolute top-2 right-2 bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700 transition">
+          Book Now
+        </button>
+      </div>
+
+      <div class="relative overflow-hidden rounded-lg shadow-lg hover:scale-105 transition">
+        <img src="img/car5.jpg" alt="Audi R8" class="w-full h-48 object-cover">
+        <div class="absolute bottom-2 left-2 bg-white text-black px-3 py-1 rounded text-sm font-semibold hover:bg-red-600 hover:text-white cursor-pointer">
+          Audi R8
+        </div>
+        <button class="absolute top-2 right-2 bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700 transition">
+          Book Now
+        </button>
+      </div>
+
+      <div class="relative overflow-hidden rounded-lg shadow-lg hover:scale-105 transition">
+        <img src="img/car6.jpg" alt="Mercedes AMG" class="w-full h-48 object-cover">
+        <div class="absolute bottom-2 left-2 bg-white text-black px-3 py-1 rounded text-sm font-semibold hover:bg-red-600 hover:text-white cursor-pointer">
+          Mercedes AMG
+        </div>
+        <button class="absolute top-2 right-2 bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700 transition">
+          Book Now
+        </button>
+      </div>
+    </div>
+
+    <!-- MORE CARS BUTTON -->
+    <div class="text-center mt-8">
+      <button id="more-cars" class="bg-red-600 text-white px-6 py-2 rounded hover:bg-red-700 transition">
+        More Cars
+      </button>
+    </div>
+  </section>
+
+  <!-- ABOUT SECTION (Placeholder) -->
+   
+ 
+
+
+  <!-- CONTACT SECTION (Placeholder) -->
+
+
+  <!-- MOBILE MENU & MORE CARS SCRIPT -->
+  <script>
+    const btn = document.getElementById('menu-btn');
+    const menu = document.getElementById('mobile-menu');
+    btn.addEventListener('click', () => menu.classList.toggle('hidden'));
+
+    const moreCarsBtn = document.getElementById('more-cars');
+    const carGrid = document.getElementById('car-grid');
+
+    moreCarsBtn.addEventListener('click', () => {
+      const newCars = [
+        {img: 'img/car7.jpg', name: 'Tesla Model S'},
+        {img: 'img/car8.jpg', name: 'Jaguar F-Type'},
+        {img: 'img/car9.jpg', name: 'Nissan GT-R'}
+      ];
+
+      newCars.forEach(car => {
+        const div = document.createElement('div');
+        div.className = "relative overflow-hidden rounded-lg shadow-lg hover:scale-105 transition";
+        div.innerHTML = `
+          <img src="${car.img}" alt="${car.name}" class="w-full h-48 object-cover">
+          <div class="absolute bottom-2 left-2 bg-white text-black px-3 py-1 rounded text-sm font-semibold hover:bg-red-600 hover:text-white cursor-pointer">
+            ${car.name}
+          </div>
+          <button class="absolute top-2 right-2 bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700 transition">
+            Book Now
+          </button>
+        `;
+        carGrid.appendChild(div);
+      });
+
+      moreCarsBtn.style.display = 'none';
+    });
+
+    // Active Navbar link on scroll
+    const navHome = document.getElementById('nav-home');
+    const navCars = document.getElementById('nav-cars');
+
+    function updateActiveLink() {
+      let scroll = window.scrollY;
+      let carsTop = document.getElementById('cars').offsetTop - 100;
+
+      navHome.classList.remove('active-link');
+      navCars.classList.remove('active-link');
+
+      if(scroll >= carsTop){
+        navCars.classList.add('active-link');
+      } else {
+        navHome.classList.add('active-link');
+      }
+    }
+
+    window.addEventListener('scroll', updateActiveLink);
+    updateActiveLink();
+  </script>
+
+</body>
+</html>

@@ -30,7 +30,7 @@
 
   function draw(cfg, live, connected, restricted) {
     const seen = liveSets(live);
-    const W = 980, H = 470;
+    const W = 980, H = 410;
     const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Lab network topology" });
     const ctrl = { x: W / 2, y: 50 };
     // Hosts are spread evenly across the width, grouped by switch; each switch sits above
@@ -95,5 +95,5 @@
           : statusPill(connected ? (up ? "Seen" : "Not seen") : "Unknown", up ? "good" : ""))]));
     }
   }
-  SNG.poll(load, 5000);
+  SNG.poll(load, 2000);
 })();

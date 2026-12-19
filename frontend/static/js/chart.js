@@ -44,7 +44,8 @@ const SNGChart = (() => {
     }
 
     const all = series.flatMap(s => s.points);
-    const W = 680, H = 230, M = { l: 50, r: 14, t: 12, b: 26 };
+    // drawn at its real size, so labels are never stretched
+    const W = Math.max(320, container.clientWidth || 680), H = opts.height || 260, M = { l: 50, r: 14, t: 12, b: 26 };
     const iw = W - M.l - M.r, ih = H - M.t - M.b;
     const t0 = Math.min(...all.map(p => p.t)), t1 = Math.max(Math.max(...all.map(p => p.t)), t0 + 1);
     const peak = Math.max(...all.map(p => p.v), Number.isFinite(opts.threshold) ? opts.threshold * 1.1 : 0);

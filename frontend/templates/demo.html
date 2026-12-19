@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block content %}
+<section class="notice warning hidden" id="demo-setup" aria-live="polite"></section>
+
+<section class="card demo-controls">
+  <div class="demo-buttons">
+    <button type="button" id="btn-flood" class="attack">{{ icon("threats") }}Attack website</button>
+    <button type="button" id="btn-sneaky">Sneaky attack</button>
+    <button type="button" id="btn-visitors">Start visitors</button>
+    <button type="button" id="btn-stop" disabled>Stop attack</button>
+  </div>
+  <div class="demo-protect">
+    <span class="demo-protect-label">Protection</span>
+    <div class="seg" role="group" aria-label="Protection">
+      <button type="button" id="prot-on" aria-pressed="false">On</button>
+      <button type="button" id="prot-off" aria-pressed="false">Off</button>
+    </div>
+  </div>
+  <p class="muted small demo-hint" id="demo-hint"></p>
+</section>
+
+<section class="card">
+  <ol class="track" id="track" aria-live="polite"></ol>
+</section>
+
+<section class="demo-main">
+  <div class="card">
+    <div class="card-head"><h2>Live network</h2>
+      <div class="legend"><span><i class="lg good"></i>Visitors</span><span><i class="lg bad"></i>Fake requests</span></div>
+    </div>
+    <div id="demo-map" class="demo-map"></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>Protected website</h2><a id="site-link" class="small hidden" target="_blank" rel="noopener">Open Rydex</a></div>
+    <div class="site-frame" id="site-frame"><div class="empty"><strong>Website preview</strong>Available when the lab is running.</div></div>
+    <div class="visit"><div><div class="stat-label">Page load time for a visitor</div><div class="visit-ms" id="visit-ms">—</div></div>
+      <span id="visit-pill" class="pill"><span class="dot"></span><span>No visitors</span></span></div>
+  </div>
+</section>
+
+<section class="grid two">
+  <div class="card"><div class="card-head"><h2>Requests reaching the website</h2></div><div id="chart-rps"></div></div>
+  <div class="card"><div class="card-head"><h2>Visitor page load time</h2></div><div id="chart-ms"></div></div>
+</section>
+
+<section class="grid two">
+  <div class="card"><div class="card-head"><h2>Attack report</h2><a class="small hidden" id="report-link" href="/incidents">Incident log</a></div><div id="report"></div></div>
+  <div class="card"><div class="card-head"><h2>With and without protection</h2></div><div id="compare"></div></div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/demo.js') }}"></script>{% endblock %}

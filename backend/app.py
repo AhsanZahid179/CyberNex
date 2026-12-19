@@ -18,6 +18,7 @@ from backend.authentication.auth import (bp as auth_bp, create_admin_command, en
                                          login_manager)
 from backend.config import PROJECT_ROOT, load_config
 from backend.routes.api import bp as api_bp
+from backend.routes.demo import bp as demo_bp
 from backend.routes.pages import bp as pages_bp
 from backend.services.controller_client import ControllerClient
 from database.database import Database, sqlite_url
@@ -26,7 +27,9 @@ csrf = CSRFProtect()
 
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
        "connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; "
-       "form-action 'self'; frame-ancestors 'none'")
+       "form-action 'self'; frame-ancestors 'none'; "
+       # Live Demo page: the Rydex website, relayed from the lab on loopback (network/site_gateway.py)
+       "frame-src http://127.0.0.1:8080 http://localhost:8080")
 
 
 def create_app(overrides: dict | None = None) -> Flask:
@@ -48,6 +51,7 @@ def create_app(overrides: dict | None = None) -> Flask:
     app.register_blueprint(auth_bp)
     app.register_blueprint(pages_bp)
     app.register_blueprint(api_bp)
+    app.register_blueprint(demo_bp)
     app.cli.add_command(create_admin_command)
 
     @app.cli.command("init-db")

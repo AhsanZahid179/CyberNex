@@ -1,0 +1,62 @@
+# SENTRY-NG demo script (about 6 minutes)
+
+## Before the professor arrives
+
+1. Open Ubuntu and run:
+   ```
+   cd ~/sentry-ng
+   sudo bash scripts/sentry.sh start
+   ```
+2. Open http://localhost:5000, sign in and choose **Live Demo**.
+3. First time only: press **Create it** to add the website policy.
+4. In **Audit & Settings**, set detection to the fixed threshold. (The sneaky attack turns adaptive on.)
+5. Press **Start visitors** and check that the page load time says **Fast**.
+6. Set **Protection** to **Off**.
+
+## The demo
+
+| Step | Click | Say |
+|---|---|---|
+| 1 | Nothing yet | "This is Rydex, a car-rental website I built last semester. It runs inside a software-defined network with two OpenFlow switches. These are normal visitors." |
+| 2 | **Attack website** (protection off) | "This machine is now flooding the site with fake requests. The system sees it, but protection is off, so nothing stops it. Look at the page load time." |
+| 3 | Wait for the attack to end, about 30 s | "Every fake request got through, and real visitors paid for it." |
+| 4 | **Protection: On**, then **Attack website** | "Same attack, same network. Now it detects, decides and blocks by itself." |
+| 5 | Point at the tracker and the map | "The rule is on the attacker's own switch, so the traffic never reaches the website. Visitors are fast again." |
+| 6 | Scroll to the report and the comparison | "Who attacked, how fast, which pages, when it was blocked, and the two runs side by side." |
+| 7 | Wait for **Recovered** | "The block is temporary. It lifts itself and the system checks that traffic is normal." |
+| 8 | Optional, last: **Sneaky attack** (about 1 minute) | "This one stays under the fixed limit. Adaptive detection learned this machine's normal rate and notices the change." |
+
+Run the sneaky attack last: it turns adaptive detection on, which changes the limit used for later runs.
+Repeated blocks of the same machine can last longer than 30 s. That is deliberate escalation.
+
+## Likely questions
+
+**Is this real or an animation?** The traffic, measurements and OpenFlow rules are real. The moving dots only
+illustrate which paths are carrying traffic. To prove the block, run this while the attacker is blocked:
+`sudo ovs-ofctl -O OpenFlow13 dump-flows s1 table=0`
+
+**Why not protect the live website on the internet?** SENTRY-NG can only block traffic that crosses switches it
+controls. Flooding the public site would also hit a shared hosting company's servers.
+
+**How does it know the requests are fake?** By rate. One machine sends far more than the policy allows, for several
+seconds in a row. It does not read the content or recognise a bot that browses slowly.
+
+**What about an attack from thousands of machines?** Out of scope. Detection is per source address, so each one
+would have to cross the limit. Detecting the combined load would be the next step.
+
+**Could it block a real visitor?** A short burst does not trigger it, because the rate must stay high. The block is
+temporary, and protected machines such as the server and the admin workstation are never blocked automatically.
+
+**What does SDN add over a normal firewall?** One controller sees and programs every switch, so the block goes on the
+switch nearest the attacker instead of at the website's door.
+
+**What if the controller fails?** An installed block stays on the switch. This was tested in the resilience suite.
+
+**Why is the link 10 Mbit/s?** It represents a small hosting plan. On an unlimited virtual link this flood would
+hardly slow anything down.
+
+## If something goes wrong
+
+* A button is greyed out: read the line under the buttons, which gives the reason. Usually the last attack is still recovering.
+* The website preview is empty: another program may be using port 8080. The rest of the demo still works.
+* Anything else: `sudo bash scripts/sentry.sh stop`, then `start`.

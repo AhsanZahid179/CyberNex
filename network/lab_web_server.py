@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """The lab's "university web server", run inside the Mininet host `srv`.
 
-It serves a small static page and counts HTTP requests per client IP. The cumulative
+It serves the website in network/site/rydex (a copy of the Rydex car-rental site, loaded into
+memory at start) and counts HTTP requests per client IP and per page. The cumulative
 counters are exposed on a Unix domain socket (filesystem path, so it is reachable from the
 root network namespace where the backend runs, but never over the network). A client
 connects and receives one JSON document:
 
     {"timestamp": <unix seconds>, "started_at": ..., "counters": {"10.0.0.66": 1234, ...},
-     "other": <requests from addresses outside the lab subnet>}
+     "paths": {"10.0.0.66": {"/": 1200, ...}, ...}, "other": <requests from addresses outside the lab subnet>}
 
 Counters only grow while the process lives; a restart resets them, which the rate tracker
 detects as a counter reset.
@@ -17,6 +18,7 @@ from __future__ import annotations
 import argparse
 import ipaddress
 import json
+import mimetypes
 import os
 import socket
 import sys
@@ -28,16 +30,39 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from network.network_config import LAB_SUBNET  # noqa: E402
 
-PAGE = (b"<!DOCTYPE html><html><head><meta charset='utf-8'><title>University Web Server (lab)</title></head>"
+SITE_DIR = os.path.join(ROOT, "network", "site", "rydex")
+MAX_PATHS = 40  # distinct paths remembered per client; the rest are counted as "(other)"
+FALLBACK = (b"<!DOCTYPE html><html><head><meta charset='utf-8'><title>University Web Server (lab)</title></head>"
         b"<body><h1>University Web Server</h1><p>SENTRY-NG lab service.</p></body></html>")
 
 _lock = threading.Lock()
 _counters: dict = {}
+_paths: dict = {}
 _other = 0
 _started = time.time()
 
 
-def _count(ip: str) -> None:
+def load_site(site_dir: str = SITE_DIR) -> dict:
+    """{url path: (content type, body)}. Only these exact paths can ever be served."""
+    site = {"/": ("text/html; charset=utf-8", FALLBACK)}
+    for folder, _dirs, files in os.walk(site_dir):
+        for name in files:
+            full = os.path.join(folder, name)
+            with open(full, "rb") as f:
+                body = f.read()
+            kind = mimetypes.guess_type(name)[0] or "application/octet-stream"
+            if kind.startswith("text/"):
+                kind += "; charset=utf-8"
+            site["/" + os.path.relpath(full, site_dir).replace(os.sep, "/")] = (kind, body)
+    if "/index.html" in site:
+        site["/"] = site["/index.php"] = site["/index.html"]
+    return site
+
+
+SITE = load_site()
+
+
+def _count(ip: str, path: str = "/") -> None:
     global _other
     try:
         in_lab = ipaddress.ip_address(ip) in LAB_SUBNET
@@ -46,6 +71,9 @@ def _count(ip: str) -> None:
     with _lock:
         if in_lab:
             _counters[ip] = _counters.get(ip, 0) + 1
+            seen = _paths.setdefault(ip, {})
+            key = path[:80] if path in seen or len(seen) < MAX_PATHS else "(other)"
+            seen[key] = seen.get(key, 0) + 1
         else:
             _other += 1
 
@@ -54,6 +82,7 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "LabWeb/1.0"
     sys_version = ""
     protocol_version = "HTTP/1.1"
+    timeout = 30  # drop connections whose client was blocked and went silent
 
     def setup(self):
         super().setup()
@@ -62,18 +91,23 @@ class Handler(BaseHTTPRequestHandler):
         self.request.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
 
     def do_GET(self):  # noqa: N802
-        _count(self.client_address[0])
-        self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Content-Length", str(len(PAGE)))
-        self.end_headers()
-        self.wfile.write(PAGE)
+        self._respond(True)
 
     def do_HEAD(self):  # noqa: N802
-        _count(self.client_address[0])
-        self.send_response(200)
-        self.send_header("Content-Length", str(len(PAGE)))
+        self._respond(False)
+
+    def _respond(self, with_body: bool) -> None:
+        path = self.path.split("?", 1)[0].split("#", 1)[0]
+        _count(self.client_address[0], path)
+        found = SITE.get(path)
+        kind, body = found or ("text/plain; charset=utf-8", b"Not found")
+        self.send_response(200 if found else 404)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache" if kind.startswith("text/html") else "max-age=300")
         self.end_headers()
+        if with_body:
+            self.wfile.write(body)
 
     def log_message(self, *_args):  # per-request logging would dominate CPU under load
         pass
@@ -83,11 +117,15 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     request_queue_size = 256
 
+    def handle_error(self, request, client_address):
+        pass  # clients vanish mid-request when they are blocked: expected, not worth a traceback
+
 
 def _metrics_snapshot() -> bytes:
     with _lock:
         doc = {"timestamp": time.time(), "mono": time.monotonic(), "started_at": _started,
-               "counters": dict(_counters), "other": _other}
+               "counters": dict(_counters), "paths": {ip: dict(p) for ip, p in _paths.items()},
+               "other": _other}
     return json.dumps(doc).encode()
 
 

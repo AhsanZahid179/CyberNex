@@ -57,9 +57,10 @@ start_one() {
       wait_for 15 api_up && echo "controller: up (REST 127.0.0.1:8081, OpenFlow 127.0.0.1:6653)" \
         || { echo "controller: FAILED to start, see $LOGS/controller.log"; return 1; } ;;
     lab)
-      # SENTRY_LAB_BOTTLENECK_MBPS (experiments): shape the s1-s2 trunk
+      # The s1-s2 trunk is shaped to 10 Mbit/s, like a small hosting plan, so a flood visibly
+      # slows the website down. SENTRY_LAB_BOTTLENECK_MBPS overrides it (0 = unshaped).
       SUDO_UID=$(id -u "$OWNER") SUDO_GID=$(id -g "$OWNER") setsid python3 network/topology.py \
-        --bottleneck "${SENTRY_LAB_BOTTLENECK_MBPS:-0}" >> "$LOGS/lab.log" 2>&1 < /dev/null &
+        --bottleneck "${SENTRY_LAB_BOTTLENECK_MBPS:-10}" >> "$LOGS/lab.log" 2>&1 < /dev/null &
       echo $! > "$(pidfile lab)"
       wait_for 40 test -f "$RUN/lab.json" || { echo "lab: FAILED to start, see $LOGS/lab.log"; return 1; }
       if running controller; then
@@ -93,7 +94,7 @@ stop_one() {
   for _ in $(seq 1 30); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
   if kill -0 "$pid" 2>/dev/null; then kill -KILL -- "-$pid" 2>/dev/null; echo "$c: killed"; else echo "$c: stopped"; fi
   rm -f "$f"
-  [ "$c" = lab ] && { mn -c > /dev/null 2>&1; rm -f "$RUN/lab.json" "$RUN/web_metrics.sock"; }
+  [ "$c" = lab ] && { mn -c > /dev/null 2>&1; rm -f "$RUN/lab.json" "$RUN/web_metrics.sock" "$RUN/demo.sock"; }
   return 0
 }
 

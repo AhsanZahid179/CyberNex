@@ -6,6 +6,7 @@ bp = Blueprint("pages", __name__)
 
 PAGES = [
     # (endpoint, url, title, template, subtitle)
+    ("demo", "/demo", "Live Demo", "demo.html", "From attack to recovery, live on one page"),
     ("dashboard", "/dashboard", "Overview", "dashboard.html", "Live security posture of the lab network"),
     ("topology", "/topology", "Topology", "topology.html", "Switches, hosts and controller as seen live"),
     ("policies", "/policies", "Intents & Policies", "policies.html", "Describe what to protect; SENTRY-NG compiles it"),

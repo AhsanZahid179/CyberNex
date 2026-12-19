@@ -18,6 +18,7 @@ import argparse
 import json
 import os
 import signal
+import socket
 import sys
 import threading
 import time
@@ -33,10 +34,12 @@ from mininet.node import OVSSwitch, RemoteController  # noqa: E402
 from mininet.topo import Topo  # noqa: E402
 
 from network import network_config as net  # noqa: E402
+from network.demo_control import DemoControl, namespace_launcher  # noqa: E402
 
 RUNTIME_DIR = os.path.join(ROOT, "runtime")
 LAB_STATE = os.path.join(RUNTIME_DIR, "lab.json")
 METRICS_SOCKET = os.path.join(RUNTIME_DIR, "web_metrics.sock")
+DEMO_SOCKET = os.path.join(RUNTIME_DIR, "demo.sock")
 WEB_SERVER = os.path.join(ROOT, "network", "lab_web_server.py")
 BOTTLENECK_MBPS = 0.0  # set from --bottleneck
 
@@ -116,6 +119,27 @@ def write_state(mn: Mininet, standalone: bool, web_proc) -> None:
     os.replace(tmp, LAB_STATE)
 
 
+def read_metrics():
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.settimeout(1.0)
+        s.connect(METRICS_SOCKET)
+        with s.makefile("rb") as f:
+            return json.loads(f.read())
+
+
+def start_demo(mn: Mininet):
+    """Live Demo traffic control. Optional: the lab keeps working if it cannot start."""
+    server = next(h for h in net.HOSTS if h.role is net.HostRole.SERVER)
+    demo = DemoControl(namespace_launcher({h.host_id: mn.get(h.mn_name).pid for h in net.HOSTS}),
+                       read_metrics, server.ip, owner=_owner_ids())
+    try:
+        demo.open_gateway()
+        demo.serve(DEMO_SOCKET)
+    except OSError as exc:
+        print(f"live demo control unavailable: {exc}", file=sys.stderr, flush=True)
+    return demo
+
+
 def selftest(mn: Mininet) -> bool:
     """Reachability checks used by the Phase 2/3 verification gates."""
     ok = True
@@ -157,7 +181,7 @@ def main() -> int:
     BOTTLENECK_MBPS = args.bottleneck
     mn = build(args.standalone, args.controller_ip, args.controller_port, args.bottleneck)
     stop = threading.Event()
-    web_proc = None
+    web_proc = demo = None
     try:
         mn.start()
         if not args.standalone:
@@ -169,6 +193,7 @@ def main() -> int:
               f"hosts={len(net.HOSTS)} switches={len(net.SWITCHES)}", flush=True)
         if args.selftest:
             return 0 if selftest(mn) else 1
+        demo = start_demo(mn)
         signal.signal(signal.SIGTERM, lambda *_: stop.set())
         signal.signal(signal.SIGINT, lambda *_: stop.set())
         while not stop.wait(1.0):
@@ -179,9 +204,11 @@ def main() -> int:
         return 0
     finally:
         info("*** stopping lab\n")
+        if demo is not None:
+            demo.close()
         if web_proc and web_proc.poll() is None:
             web_proc.terminate()
-        for path in (LAB_STATE, METRICS_SOCKET):
+        for path in (LAB_STATE, METRICS_SOCKET, DEMO_SOCKET):
             if os.path.exists(path):
                 os.unlink(path)
         mn.stop()
