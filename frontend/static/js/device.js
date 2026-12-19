@@ -9,12 +9,12 @@
   const count = v => v === null || v === undefined ? "—" : v.toLocaleString();
   const size = b => b === null || b === undefined ? "—" : b >= 1e6 ? `${fmtNum(b / 1e6, 1)} MB` : `${fmtNum(b / 1e3, 1)} kB`;
 
-  async function unblock(d, done) {
+  SNG.unblockDevice = async (d, done) => {
     if (!await confirmAction(`Unblock ${d.name}?`, `${d.ip} will be able to use the network again. If it attacks again, it will be blocked again.`, "Unblock")) return;
     try { await api("POST", `/api/mitigations/${d.block.id}/release`, { confirm: true }); toast(`${d.name} is unblocked`, "success"); }
     catch (e) { toast(e.message, "error"); }
     if (done) await done();
-  }
+  };
 
   SNG.deviceView = (d, opts = {}) => {
     const b = d.block, blocked = !!b && b.kind === "temporary_block";
@@ -22,20 +22,21 @@
       : statusPill("Slowed down", "warning");
     const box = (title, ...kids) => el("div", {}, [el("h3", { text: title }), ...kids]);
     return el("div", { class: `dev ${b ? "blocked" : ""}` }, [
-      el("div", { class: "dev-head" }, [el("h2", { text: `Device: ${d.name}` }), state,
+      el("div", { class: "dev-head" }, [el("h2", { text: d.name }), state,
         el("div", { class: "actions" }, [...(opts.extra || []),
-          b ? el("button", { type: "button", class: "primary", id: "btn-unblock", text: "Unblock device", onclick: () => unblock(d, opts.onChange) }) : ""])]),
+          b ? el("button", { type: "button", class: "primary", id: "btn-unblock", text: "Unblock device", onclick: () => SNG.unblockDevice(d, opts.onChange) }) : ""])]),
       el("div", { class: "dev-grid" }, [
-        box("Identity and location", kv([["IP address", el("span", { class: "mono", text: d.ip })], ["MAC address", el("span", { class: "mono", text: d.mac })],
-          ["Connected to", `Switch ${d.switch}${d.port ? `, port ${d.port}` : ""}`], ["Role", d.role + (d.protected ? " (protected)" : "")],
-          ["Software", d.web.user_agent || "—"], ["Last web request", when(d.web.last)]])),
+        box("Identity", kv([["IP address", el("span", { class: "mono", text: d.ip })], ["MAC address", el("span", { class: "mono", text: d.mac })],
+          ["Location", `Switch ${d.switch}${d.port ? `, port ${d.port}` : ""}`], ["Role", d.role + (d.protected ? " (protected)" : "")],
+          ["Software", d.web.user_agent || "—"], ["Last request", when(d.web.last)]])),
         box("Activity", kv([["Web requests", count(d.web.requests)], ["Downloaded", size(d.web.bytes)],
           ["Pages", d.web.pages.length ? d.web.pages.map(p => `${p.path} ×${p.hits.toLocaleString()}`).join(", ") : "—"],
-          ["Sent in total", d.sent_packets === null || d.sent_packets === undefined ? "—" : `${count(d.sent_packets)} packets, ${size(d.sent_bytes)}`],
+          ["Packets sent", count(d.sent_packets)],
           ["History", `${count(d.incident_count)} incident${d.incident_count === 1 ? "" : "s"}, ${count(d.block_count)} block${d.block_count === 1 ? "" : "s"}`]])),
-        blocked ? box("Dropped at the switch", el("div", { class: "dev-drop", text: b.dropped_packets === null || b.dropped_packets === undefined ? "—" : `${count(b.dropped_packets)} packets` }),
-          el("p", { class: "muted small", text: `Blocked since ${when(b.since)}${b.until ? `, until ${when(b.until)}` : ""}. Rule 0x${b.cookie}.` })) : null,
-        d.signs.length ? box("Why it was flagged", el("ul", { class: "dev-signs" }, d.signs.map(text => el("li", { text })))) : null,
+        el("div", {}, [
+          blocked ? box("Dropped at the switch", el("div", { class: "dev-drop", text: b.dropped_packets === null || b.dropped_packets === undefined ? "Not reported yet" : `${count(b.dropped_packets)} packets` }),
+            el("p", { class: "muted small", text: `Blocked since ${when(b.since)}${b.until ? `, until ${when(b.until)}` : ""}` })) : null,
+          d.signs.length ? box("Why it was flagged", el("ul", { class: "dev-signs" }, d.signs.map(text => el("li", { text })))) : null]),
       ])]);
   };
 

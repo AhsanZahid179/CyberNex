@@ -142,9 +142,26 @@ class ReportTests(unittest.TestCase):
         self.assertEqual((r["requests_reached"], r["requests_failed"], r["peak_rps"]), (490, 10, 118))
         self.assertEqual(r["exposed_seconds"], 5.0)
 
+    def test_recovery_is_measured_on_the_website_not_on_the_unblock(self):
+        visit = lambda s, ms, failed=0: {"t": self.T + s, "ok": 2, "failed": failed, "ms": ms}  # noqa: E731
+        m = SimpleNamespace(id=1, installed_at=self._at(3), requested_at=self._at(3), released_at=None,
+                            switch_name="s1", kind="temporary_block", duration_seconds=None, flow_rules=[])
+        inc = SimpleNamespace(id=9, mitigations=[m], opened_at=self._at(1), closed_at=None, status="mitigated",
+                              detection_method="fixed_threshold", explanation="x", guard=None, observed_value=118.0,
+                              threshold=50.0)
+        run = self._run()
+        run["visitor_points"] = [visit(-3, 4), visit(2, 300), visit(4, 250), visit(5, 5), visit(6, 90), visit(7, 5, 1),
+                                 visit(8, 5), visit(9, 4)]
+        r = demo_service.report(run, inc, self.T + 60)
+        self.assertEqual((r["recovered_at"], r["recovered_ms"]), (self.T + 9, 4))  # still blocked, two good seconds
+        self.assertIsNone(r["released_at"])
+        run["visitor_points"] = [visit(-3, 4), visit(4, 250), visit(5, 260)]
+        self.assertIsNone(demo_service.report(run, inc, self.T + 60)["recovered_at"])  # never claimed without proof
+
     def test_unprotected_run_claims_no_block(self):
         r = demo_service.report(self._run(protection=False), None, self.T + 60)
         self.assertIsNone(r["blocked_at"])
+        self.assertIsNone(r["recovered_at"])
         self.assertIsNone(r["visit_ms_after"])
         self.assertEqual(r["exposed_seconds"], 25.0)
 

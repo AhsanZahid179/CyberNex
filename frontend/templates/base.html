@@ -10,7 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/sentry.css') }}">
 </head>
-<body class="page-{{ active }}">
+<body class="page-{{ active }}{{ ' present' if presenting }}">
 <div class="shell">
   <aside class="sidebar">
     <div class="brand">
@@ -45,6 +45,7 @@
         <span id="engine-pill" class="pill"><span class="dot"></span><span>Engine: checking…</span></span>
         <span id="safe-pill" class="pill"><span class="dot"></span><span>Safe mode: …</span></span>
       </div>
+      {% block topbar_actions %}{% endblock %}
       <div class="user-menu">
         <span class="avatar" aria-hidden="true">{{ current_user.username[:1] | upper }}</span>
         <span class="user-name">{{ current_user.username }}</span>

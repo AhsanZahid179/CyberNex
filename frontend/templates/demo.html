@@ -1,59 +1,94 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
+{% block topbar_actions %}
+{% if presenting %}
+<button type="button" id="btn-full">{{ icon("expand") }}<span>Enter full screen</span></button>
+{% else %}
+<a class="btn" id="btn-present" href="{{ url_for('pages.demo', view='present') }}" target="_blank" rel="noopener">{{ icon("expand") }}Presentation view</a>
+{% endif %}
+{% endblock %}
 {% block content %}
+<div class="screen">
 <section class="notice warning hidden" id="demo-setup" aria-live="polite"></section>
 
-<section class="card demo-controls">
-  <div class="demo-buttons">
-    <button type="button" id="btn-flood" class="attack">{{ icon("threats") }}Attack website</button>
-    <button type="button" id="btn-sneaky">Sneaky attack</button>
-    <button type="button" id="btn-visitors">Start visitors</button>
-    <button type="button" id="btn-stop" disabled>Stop attack</button>
-  </div>
+<section class="demo-bar">
+  <button type="button" id="btn-flood" class="attack">{{ icon("threats") }}Attack website</button>
+  <button type="button" id="btn-sneaky">Sneaky attack</button>
+  <button type="button" id="btn-stop" class="hidden">Stop attack</button>
+  <p class="demo-hint" id="demo-hint"></p>
   <div class="demo-protect">
-    <span class="demo-protect-label">Protection</span>
-    <div class="seg" role="group" aria-label="Protection">
+    <span class="demo-protect-label" id="prot-label">Protection</span>
+    <div class="seg" role="group" aria-labelledby="prot-label">
       <button type="button" id="prot-on" aria-pressed="false">On</button>
       <button type="button" id="prot-off" aria-pressed="false">Off</button>
     </div>
   </div>
-  <div class="demo-options">
-    <p class="muted small demo-hint" id="demo-hint"></p>
-    <button type="button" class="link-btn hidden" id="btn-fixed">Use the fixed limit</button>
-    <label class="checkbox"><input type="checkbox" id="opt-hold">Keep blocked until I unblock</label>
-    <button type="button" class="small" id="btn-full">Full screen</button>
+  <details class="menu" id="options">
+    <summary class="btn">Options</summary>
+    <div class="menu-body">
+      <label class="checkbox"><input type="checkbox" id="opt-visitors">Normal visitors browsing</label>
+      <label class="checkbox"><input type="checkbox" id="opt-hold">Keep blocked until I unblock</label>
+      <label class="checkbox"><input type="checkbox" id="opt-adaptive">Adaptive detection</label>
+    </div>
+  </details>
+</section>
+
+<section class="card story">
+  <div class="story-head">
+    <h2 id="headline" aria-live="polite">Loading…</h2>
+    <div class="pace">
+      <button type="button" class="small primary hidden" id="btn-next">Next step</button>
+      <button type="button" class="small hidden" id="btn-replay">Replay</button>
+      <div class="seg" role="group" aria-label="Playback speed" id="pace">
+        <button type="button" data-pace="step">Step by step</button>
+        <button type="button" data-pace="slow">Slow</button>
+        <button type="button" data-pace="live">Real time</button>
+      </div>
+    </div>
   </div>
+  <ol class="track" id="track"></ol>
+  <p class="pace-note" id="pace-note"></p>
 </section>
 
-<section class="card">
-  <ol class="track" id="track" aria-live="polite"></ol>
-</section>
-
-<section class="demo-main">
-  <div class="card">
-    <div class="card-head"><h2>Live network</h2>
+<section class="stage">
+  <div class="stage-map">
+    <div class="stage-head"><h2>Live network</h2>
       <div class="legend"><span><i class="lg good"></i>Visitors</span><span><i class="lg bad"></i>Fake requests</span></div>
     </div>
     <div id="demo-map" class="demo-map"></div>
   </div>
-  <div class="card">
-    <div class="card-head"><h2>Protected website</h2><a id="site-link" class="small hidden" target="_blank" rel="noopener">Open Rydex</a></div>
-    <div class="site-frame" id="site-frame"><div class="empty"><strong>Website preview</strong>Available when the lab is running.</div></div>
-    <div class="visit"><div><div class="stat-label">Page load time for a visitor</div><div class="visit-ms" id="visit-ms">—</div></div>
-      <span id="visit-pill" class="pill"><span class="dot"></span><span>No visitors</span></span></div>
+  <div class="stage-side">
+    <div class="card site-card">
+      <div class="site-frame" id="site-frame"><div class="empty"><strong>Website preview</strong>Available when the lab is running.</div></div>
+      <div class="site-foot"><strong>Rydex</strong><a id="site-link" class="small hidden" target="_blank" rel="noopener">Open website</a></div>
+    </div>
+    <div class="card meters">
+      <div><div class="stat-label">Page load for a visitor</div><div class="meter" id="visit-ms">—</div><div class="meter-note" id="visit-note"></div></div>
+      <div><div class="stat-label">Fake requests arriving</div><div class="meter" id="fake-rps">—</div><div class="meter-note">per second</div></div>
+    </div>
+    <div class="card culprit hidden" id="culprit"></div>
   </div>
 </section>
 
-<section class="card device-card hidden" id="device"></section>
+</div>
 
-<section class="grid two">
-  <div class="card"><div class="card-head"><h2>Requests reaching the website</h2></div><div id="chart-rps"></div></div>
-  <div class="card"><div class="card-head"><h2>Visitor page load time</h2></div><div id="chart-ms"></div></div>
-</section>
-
-<section class="grid two">
-  <div class="card printable"><div class="card-head"><h2>Attack report</h2><a class="small hidden" id="report-link" href="/incidents">Incident log</a><button type="button" class="small hidden" id="btn-print">Save as PDF</button></div><div id="report"></div></div>
-  <div class="card printable"><div class="card-head"><h2>With and without protection</h2></div><div id="compare"></div></div>
+<section class="card details">
+  <div class="tabs" role="tablist" aria-label="Attack details">
+    <button type="button" role="tab" id="tab-device" aria-controls="panel-device" aria-selected="true">Attacking device</button>
+    <button type="button" role="tab" id="tab-charts" aria-controls="panel-charts" aria-selected="false" tabindex="-1">Charts</button>
+    <button type="button" role="tab" id="tab-report" aria-controls="panel-report" aria-selected="false" tabindex="-1">Attack report</button>
+    <button type="button" role="tab" id="tab-compare" aria-controls="panel-compare" aria-selected="false" tabindex="-1">With and without protection</button>
+    <button type="button" class="small hidden" id="btn-print">Save as PDF</button>
+  </div>
+  <div class="panel printable" role="tabpanel" id="panel-device" aria-labelledby="tab-device"><div id="device"></div></div>
+  <div class="panel off" role="tabpanel" id="panel-charts" aria-labelledby="tab-charts">
+    <div class="grid two">
+      <div><h3>Requests reaching the website</h3><div id="chart-rps"></div></div>
+      <div><h3>Visitor page load time</h3><div id="chart-ms"></div></div>
+    </div>
+  </div>
+  <div class="panel printable off" role="tabpanel" id="panel-report" aria-labelledby="tab-report"><h2 class="print-only">Attack report</h2><div id="report"></div></div>
+  <div class="panel printable off" role="tabpanel" id="panel-compare" aria-labelledby="tab-compare"><h2 class="print-only">With and without protection</h2><div id="compare"></div></div>
 </section>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/demo.js') }}"></script>{% endblock %}

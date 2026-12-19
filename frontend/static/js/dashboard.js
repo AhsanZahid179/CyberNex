@@ -34,7 +34,7 @@ document.body.dataset.ownTopbar = "1";
         : restricted ? `${plural(restricted, "host")} blocked or slowed down on the switches.`
         : "The engine is gathering evidence before deciding.";
     } else {
-      state = "good";
+      state = o.safe_mode ? "warning" : "good";
       title = o.safe_mode ? "No threats · blocking is off" : "Network protected · no threats";
       text = o.safe_mode ? "Safe mode is on: attacks will be detected and shown, but not blocked."
                          : "All switches are connected and attackers are blocked automatically.";
@@ -184,11 +184,11 @@ document.body.dataset.ownTopbar = "1";
     const fresh = latest && o.controller.connected && o.engine && o.engine.running && o.engine.stats_fresh
       && (Date.now() / 1000 - latest.t) < 20;
     setText("k-pps", fresh ? fmtNum(latest.v, 0) : "n/a", !fresh);
-    SNGChart.line($("chart-switch"), { height: 400,
+    SNGChart.line($("chart-switch"), { height: 320,
       series: sw, unit: "pkt/s", label: "Switch-measured packets per second", source: "OpenFlow flow counters, 5 s average",
       emptyText: "Packet rates are computed from OpenFlow flow-counter differences once the controller and engine are running.",
     });
-    SNGChart.line($("chart-http"), { height: 400,
+    SNGChart.line($("chart-http"), { height: 320,
       series: seriesFor(traffic, "server_reported", "http_requests_per_second"), unit: "req/s",
       label: "Server-reported HTTP requests per second", source: "lab web server, 5 s average",
       emptyText: "HTTP request rates are reported by the lab web server once the virtual network is running.",

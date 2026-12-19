@@ -78,6 +78,21 @@ def _mean_ms(points: list, lo: float | None, hi: float | None) -> float | None:
     return round(sum(ms * n for ms, n in used) / visits, 1) if visits else None
 
 
+def _recovery(visits: list, before: float | None, blocked: float, closed: float | None) -> tuple:
+    """When the website was back to normal for visitors: (time, page load in ms).
+
+    Normal means two measured seconds in a row, after the block, with no failed visit and a page
+    load close to what it was before the attack. Without visitors there is nothing to measure, so
+    the engine closing the incident (traffic normal again) counts instead.
+    """
+    limit = max(3 * before, before + 20) if before is not None else 60
+    after = [p for p in sorted(visits, key=lambda p: p["t"]) if p["t"] > blocked]
+    for first, second in zip(after, after[1:]):
+        if all(p.get("ms") is not None and not p.get("failed") and p["ms"] <= limit for p in (first, second)):
+            return second["t"], second["ms"]
+    return closed, None
+
+
 def report(run: dict, incident: SecurityIncident | None, now: float) -> dict:
     """Timeline and figures for one run. `points` carry the time at the END of their second."""
     start, end = run.get("started_at"), run.get("ended_at")
@@ -91,13 +106,16 @@ def report(run: dict, incident: SecurityIncident | None, now: float) -> dict:
     attack = [p for p in run.get("points") or [] if attack_at is not None and p["t"] > attack_at]
     rates = [p["ok"] for p in attack if blocked is None or p["t"] <= blocked]
     reaching_until = min(blocked or until, until)
+    before = _mean_ms(visits, run["visits_from"], attack_at)
+    recovered, recovered_ms = _recovery(visits, before, blocked, _epoch(incident.closed_at)) if blocked else (None, None)
     return {
         "id": run["id"], "scenario": run["scenario"], "label": run["label"], "protection": run["protection"],
         "status": run["status"], "source_ip": run["source_ip"], "source_host": run["source_host"],
         "started_at": start, "attack_at": attack_at, "ended_at": end,
         "detected_at": _epoch(incident.opened_at) if incident else None,
         "decided_at": _epoch(mitigation.requested_at) if mitigation else None,
-        "blocked_at": blocked, "released_at": released,
+        "blocked_at": blocked, "recovered_at": recovered, "recovered_ms": recovered_ms, "released_at": released,
+        "visits": visits,
         "closed_at": _epoch(incident.closed_at) if incident else None,
         "incident_id": incident.id if incident else None,
         "incident_status": incident.status if incident else None,
@@ -120,7 +138,7 @@ def report(run: dict, incident: SecurityIncident | None, now: float) -> dict:
         "pages": sorted(({"path": k, "hits": v} for k, v in (run.get("paths") or {}).items()),
                         key=lambda x: -x["hits"])[:6],
         "exposed_seconds": round(max(0.0, reaching_until - attack_at), 1) if attack_at and until > attack_at else None,
-        "visit_ms_before": _mean_ms(visits, run["visits_from"], attack_at),
+        "visit_ms_before": before,
         "visit_ms_attack": _mean_ms(visits, attack_at + 1.5, reaching_until) if attack_at else None,
         # requests already queued on the link drain for a moment after the block
         "visit_ms_after": _mean_ms(visits, blocked + 2, until) if blocked else None,

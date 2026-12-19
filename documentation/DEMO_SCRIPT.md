@@ -9,26 +9,29 @@
    ```
 2. Open http://localhost:5000, sign in and choose **Live Demo**.
 3. First time only: press **Create it** to add the website policy.
-4. If the page says adaptive detection is on, press **Use the fixed limit**. (The sneaky attack turns adaptive on.)
-5. Press **Start visitors** and check that the page load time says **Fast**.
-6. Tick **Keep blocked until I unblock**.
-7. If the attacker is still blocked from practice, press **Unblock device**. Then set **Protection** to **Off**.
+4. Open **Options**: tick **Normal visitors browsing** and **Keep blocked until I unblock**, and untick **Adaptive detection**.
+5. If the attacker is still blocked from practice, press **Unblock**. Then set **Protection** to **Off**.
+6. Press **Presentation view**. It opens in its own tab. Press **Enter full screen** there.
 
 ## The demo
+
+Choose the speed at the top right of the five steps. **Slow** shows each step for about 4 seconds. **Step by step**
+waits until you press **Next step**, so you can talk as long as you like. **Real time** shows it as it happens.
 
 | Step | Click | Say |
 |---|---|---|
 | 1 | Nothing yet | "This is Rydex, a car-rental website I built last semester. It runs inside a software-defined network with two OpenFlow switches. These are normal visitors." |
 | 2 | **Attack website** (protection off) | "This machine is now flooding the site with fake requests. The system sees it, but protection is off, so nothing stops it. Look at the page load time." |
 | 3 | Wait for the attack to end, about 30 s | "Every fake request got through, and real visitors paid for it." |
-| 4 | **Protection: On**, then **Attack website** | "Same attack, same network. Now it detects, decides and blocks by itself." |
-| 5 | Point at the tracker and the map | "The rule is on the attacker's own switch, so the traffic never reaches the website. Visitors are fast again." |
-| 6 | Scroll to **Device: tester** | "This is the machine behind it: its address, switch and port, the software it used, and why it was flagged. The switch is counting every packet it drops." |
+| 4 | **Protection: On**, then **Attack website** | "Same attack, same network. Now it detects, decides and blocks by itself. This is slow motion. The real times are printed next to each step." |
+| 5 | Wait for **Recovered** | "The website is loading normally again, and the attacker is still blocked. The rule is on the attacker's own switch, so the traffic never reaches the website." |
+| 6 | Scroll to **Attacking device** | "This is the machine behind it: its address, switch and port, the software it used, and why it was flagged. The switch is counting every packet it drops." |
 | 7 | **Test its access** | "I am asking the blocked machine to open the website now. It cannot." |
-| 8 | **Unblock device**, then **Test its access** | "It stays blocked until the administrator decides. Now it can connect again." |
-| 9 | Scroll to the report and comparison, **Save as PDF** | "The two runs side by side, and a report to keep." |
+| 8 | **Unblock**, then **Test its access** | "It stays blocked until the administrator decides. Now it can connect again." |
+| 9 | **With and without protection**, then **Save as PDF** | "The two runs side by side, and a report to keep." |
 | 10 | Optional, last: **Sneaky attack** (about 1 minute) | "This one stays under the fixed limit. Adaptive detection learned this machine's normal rate and notices the change." |
 
+Missed something? **Replay** shows the last attack again without running a new one.
 Run the sneaky attack last: it turns adaptive detection on, which changes the limit used for later runs.
 Without **Keep blocked until I unblock**, a block ends by itself after the policy time, and repeated blocks last longer.
 
@@ -40,6 +43,9 @@ illustrate which paths are carrying traffic. To prove the block, run this while 
 
 **Why not protect the live website on the internet?** SENTRY-NG can only block traffic that crosses switches it
 controls. Flooding the public site would also hit a shared hosting company's servers.
+
+**What does Recovered mean?** A visitor's page load is measured every second. The step is ticked after two normal
+seconds in a row following the block. The attacker can still be blocked at that point.
 
 **How does it know the requests are fake?** By rate. One machine sends far more than the policy allows, for several
 seconds in a row. It does not read the content or recognise a bot that browses slowly.

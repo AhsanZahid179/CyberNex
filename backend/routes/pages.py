@@ -1,12 +1,12 @@
 """Server-rendered pages. Data is loaded by page scripts from /api; templates carry no data."""
-from flask import Blueprint, redirect, render_template, url_for
+from flask import Blueprint, redirect, render_template, request, url_for
 from flask_login import login_required
 
 bp = Blueprint("pages", __name__)
 
 PAGES = [
     # (endpoint, url, title, template, subtitle)
-    ("demo", "/demo", "Live Demo", "demo.html", "From attack to recovery, live on one page"),
+    ("demo", "/demo", "Live Demo", "demo.html", "Attack, block, recover"),
     ("dashboard", "/dashboard", "Overview", "dashboard.html", "Live security posture of the lab network"),
     ("topology", "/topology", "Topology", "topology.html", "Switches, hosts and controller as seen live"),
     ("policies", "/policies", "Intents & Policies", "policies.html", "Describe what to protect; SENTRY-NG compiles it"),
@@ -21,7 +21,9 @@ PAGES = [
 def _make_view(template, title, endpoint, subtitle):
     @login_required
     def view():
-        return render_template(template, page_title=title, page_subtitle=subtitle, active=endpoint, nav=PAGES)
+        presenting = endpoint == "demo" and request.args.get("view") == "present"
+        return render_template(template, page_title=title, page_subtitle=subtitle, active=endpoint, nav=PAGES,
+                               presenting=presenting)
     view.__name__ = endpoint
     return view
 

@@ -13,16 +13,16 @@
     const rows = clear(document.getElementById("incident-rows"));
     const items = await api("GET", `/api/incidents?${params}`);
     if (!items.length) {
-      rows.append(emptyRow(9, "No incidents match", params.toString() ? "Try clearing the filters." : "No security incidents have been recorded yet."));
+      rows.append(emptyRow(7, "No incidents match", params.toString() ? "Try clearing the filters." : "No security incidents have been recorded yet."));
       return;
     }
     for (const i of items) {
       const tr = el("tr", { class: "clickable", tabindex: 0 }, [
-        el("td", { class: "num", text: i.id }), el("td", { text: fmtTime(i.opened_at, true) }),
-        el("td", { class: "mono", text: i.source_ip }), el("td", { class: "mono", text: i.destination_ip || "—" }),
-        el("td", {}, levelPill(i.threat_level)), el("td", { class: "small", text: i.explanation }),
+        el("td", { class: "num", text: i.id }), el("td", { class: "nowrap", text: fmtTime(i.opened_at, true) }),
+        el("td", { class: "mono", text: i.source_ip }),
+        el("td", {}, levelPill(i.threat_level)), el("td", {}, el("div", { class: "clamp", text: i.explanation })),
         el("td", { text: i.decision + (i.guard ? ` (${i.guard.replace(/_/g, " ")})` : "") }),
-        el("td", {}, statusPill(i.status, STATUS_CLS[i.status])), el("td", { class: "small", text: i.recovery_result || "—" }),
+        el("td", {}, statusPill(i.status, STATUS_CLS[i.status])),
       ]);
       const openIt = () => window.SNGIncident.open(i.id);
       tr.addEventListener("click", openIt);
