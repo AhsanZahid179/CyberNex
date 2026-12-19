@@ -17,6 +17,11 @@
   const running = r => !!r && (r.status === "running" || r.status === "preparing");
   const restricted = r => !!r && !!r.blocked_at && !r.released_at;
   const ms = v => v === null || v === undefined ? "—" : `${fmtNum(v, v < 10 ? 1 : 0)} ms`;
+  const group = r => (r.sources || []).length > 1;
+  const who = r => group(r) ? `${r.sources.length} machines` : r.source_host;
+  const is = r => group(r) ? "are" : "is";
+  const guessing = r => r.scenario === "password";
+  const things = r => guessing(r) ? "wrong passwords" : "fake requests";
   const secs = v => `${v.toFixed(1)} s`;
   const clock = t => SNG.fmtTime(new Date(t * 1000).toISOString());
   const liveNow = () => state.now === null ? 0 : state.now + (performance.now() - receivedAt) / 1000;
@@ -101,6 +106,8 @@
 
   $("btn-flood").onclick = () => act(() => api("POST", "/api/demo/start", { scenario: "flood" }));
   $("btn-sneaky").onclick = () => act(() => api("POST", "/api/demo/start", { scenario: "sneaky" }));
+  $("btn-group").onclick = () => act(() => api("POST", "/api/demo/start", { scenario: "group" }));
+  $("btn-password").onclick = () => act(() => api("POST", "/api/demo/start", { scenario: "password" }));
   $("btn-stop").onclick = () => act(() => api("POST", "/api/demo/stop", {}));
   $("prot-on").onclick = () => act(() => setProtection(true));
   $("prot-off").onclick = () => act(() => setProtection(false));
@@ -118,7 +125,7 @@
   function drawControls() {
     const r = last(), ready = state.lab && state.controller && state.engine && !!state.policy;
     const can = ready && !running(r) && !state.busy, adaptive = state.detection_mode === "adaptive_baseline";
-    for (const id of ["btn-flood", "btn-sneaky"]) { $(id).disabled = !can; $(id).classList.toggle("hidden", running(r)); }
+    for (const id of ["btn-flood", "btn-sneaky", "btn-group", "btn-password"]) { $(id).disabled = !can; $(id).classList.toggle("hidden", running(r)); }
     $("btn-stop").classList.toggle("hidden", !running(r));
     for (const [id, on] of [["prot-on", state.protection], ["prot-off", !state.protection]]) {
       $(id).className = on ? "on" : "";
@@ -145,40 +152,41 @@
   function headline({ r, now }) {
     if (!state.lab) return ["The lab is not running", ""];
     if (!r) return ["Ready. Start an attack to see the defence work.", ""];
-    const name = r.source_host;
+    const name = who(r), it = is(r);
     if (!r.started_at) return ["Measuring normal visits before the attack", ""];
-    if (now < r.attack_at) return [`${name} is behaving normally, for now`, ""];
-    if (r.released_at) return [`${name} is unblocked and Rydex is working normally`, "good"];
+    if (now < r.attack_at) return [`${name} ${it} behaving normally, for now`, ""];
+    if (r.released_at) return [`${name} ${it} unblocked and Rydex is working normally`, "good"];
     if (r.recovered_at) return [`Attack stopped in ${secs(r.blocked_at - r.attack_at)}. Rydex is back to normal.`, "good"];
-    if (r.blocked_at) return [`${name} is ${r.kind === "rate_limit" ? "slowed down" : "blocked"} at switch ${r.switch}`, "good"];
+    if (r.blocked_at) return [`${name} ${it} ${r.kind === "rate_limit" ? "slowed down" : "blocked"} ${group(r) ? "at their own switches" : `at switch ${r.switch}`}`, "good"];
     if (r.decided_at) return [`Decision: ${r.kind === "rate_limit" ? "slow down" : "block"} ${name}`, "warn"];
     if (r.ended_at) return r.protection ? ["The attack ended before a block was needed", ""]
-      : [`Not stopped: ${fmtNum(r.requests_reached, 0)} fake requests got through`, "bad"];
+      : [`Not stopped: ${fmtNum(r.requests_reached, 0)} ${things(r)} got through`, "bad"];
     if (r.detected_at) return r.protection ? ["Attack detected. Making sure it is not a short burst.", "warn"] : ["Attack detected, but protection is off", "bad"];
-    return ["Rydex is under attack", "bad"];
+    return [guessing(r) ? "Someone is guessing passwords on Rydex" : "Rydex is under attack", "bad"];
   }
   function steps({ r, now }) {
     if (!r) return [
       ["Attack", "A lab machine floods Rydex with fake requests."], ["Detected", "The request rate goes over the limit."],
       ["Decided", "The policy says what to do."], ["Blocked", "The switch drops the attacker's traffic."],
       ["Recovered", "Rydex loads normally again."]].map(([t, d]) => ({ t, d, cls: "" }));
-    const name = r.source_host, since = t => t && r.attack_at ? `+${secs(Math.max(0, t - r.attack_at))}` : "";
+    const name = who(r), since = t => t && r.attack_at ? `+${secs(Math.max(0, t - r.attack_at))}` : "";
     const over = !!r.ended_at, off = !r.protection && !r.blocked_at, started = !!r.started_at && now >= r.attack_at;
     const out = [];
     out.push({ t: "Attack", at: started ? clock(r.attack_at) : "", cls: started ? "bad" : "now",
       d: !r.started_at ? "Measuring normal visits first…" : !started ? `Learning ${name}'s usual rate.`
-        : `${name} sends fake requests${r.peak_rps ? `, up to ${fmtNum(r.peak_rps, 0)} per second` : ""}.` });
+        : `${name} ${group(r) ? "send" : "sends"} ${things(r)}${r.peak_rps ? `, up to ${fmtNum(r.peak_rps, 0)} per second` : ""}.` });
     out.push({ t: "Detected", at: since(r.detected_at), cls: r.detected_at ? "warn" : over ? "miss" : started ? "now" : "",
-      d: r.detected_at ? `${fmtNum(r.observed, 0)} requests/s measured. The limit is ${fmtNum(r.limit, 0)}.`
+      d: r.detected_at ? (r.method === "group_total" ? "Each machine is under the limit, but together they are over it."
+        : `${fmtNum(r.observed, 0)} ${guessing(r) ? "failed logins" : "requests"}/s measured. The limit is ${fmtNum(r.limit, 0)}.`)
         : over ? "The limit was not crossed." : "Counting requests from every machine." });
     out.push({ t: "Decided", at: since(r.decided_at), cls: r.decided_at ? "warn" : r.detected_at && (off || over) ? "miss" : r.detected_at ? "now" : "",
       d: r.decided_at ? `Over the limit long enough: ${r.kind === "rate_limit" ? "slow down" : "block"} ${name}.`
         : off && r.detected_at ? "Protection is off: alert only." : "Is it sustained, or just a short burst?" });
     out.push({ t: "Blocked", at: since(r.blocked_at), cls: r.blocked_at ? "good" : r.detected_at && (off || over) ? "miss" : r.decided_at ? "now" : "",
-      d: r.blocked_at ? `Rule confirmed on switch ${r.switch}. ${fmtNum(r.requests_failed, 0)} requests failed.`
+      d: r.blocked_at ? `${group(r) ? "Every machine has a rule on its own switch." : `Rule confirmed on switch ${r.switch}.`} ${fmtNum(r.requests_failed, 0)} requests failed.`
         : off ? "Nothing blocks the attacker." : "A rule goes on the attacker's own switch." });
     out.push({ t: "Recovered", at: since(r.recovered_at), cls: r.recovered_at ? "good" : over && !r.blocked_at ? "miss" : r.blocked_at ? "now" : "",
-      d: r.recovered_at ? (r.recovered_ms === null ? "Traffic is normal and the incident is closed." : `Rydex loads in ${ms(r.recovered_ms)} again.`)
+      d: r.recovered_at ? (r.recovered_ms === null ? "Traffic is normal and the incident is closed." : `Rydex loads in ${ms(r.recovered_ms)}${guessing(r) ? "" : " again"}.`)
         : over && !r.blocked_at ? "The attack ended by itself." : r.blocked_at ? "Checking that Rydex loads normally." : "Rydex loads normally again." });
     return out;
   }
@@ -220,6 +228,7 @@
       const line = s("line", { x1: P[a][0], y1: P[a][1], x2: P[b][0], y2: P[b][1], class: "dm-link" });
       svg.append(line);
       if (a === "tester") map.attackLink = line;
+      if (a === "client_3" || a === "client_4") map[`${a}_link`] = line;
     }
     map.dots = s("g", {});
     svg.append(map.dots);
@@ -228,15 +237,15 @@
       const subNode = s("text", { x: w / 2, y: 41, class: "dm-sub" }, sub);
       g.append(s("rect", { width: w, height: 54, rx: 10 }), s("text", { x: w / 2, y: 23, class: "dm-title" }, title), subNode);
       svg.append(g);
-      return { g, sub: subNode };
+      return { g, sub: subNode, title: g.children[1] };
     };
     map.tester = box("tester", 160, "Attacker", "tester · 10.0.0.66", "");
     box("client_2", 160, "Visitor", "client_2", "ok");
     box("s1", 100, "Switch s1", "OpenFlow", "sw");
     box("s2", 100, "Switch s2", "OpenFlow", "sw");
     map.server = box("server", 170, "Rydex website", "10.0.0.10", "ok");
-    box("client_3", 120, "Visitor", "client_3", "ok");
-    box("client_4", 120, "Visitor", "client_4", "ok");
+    map.client_3 = box("client_3", 120, "Visitor", "client_3", "ok");
+    map.client_4 = box("client_4", 120, "Visitor", "client_4", "ok");
     map.stop = s("g", { class: "dm-stop", transform: `translate(${P.stop})` });
     map.stop.append(s("circle", { r: 15 }), s("path", { d: "M-6 -6L6 6M6 -6L-6 6" }));
     map.label = s("text", { x: 40, y: 40, class: "dm-label" }, "");
@@ -249,16 +258,26 @@
     look(map.tester.g, `dm-node ${cut ? "blocked" : hot ? "bad" : ""}`);
     look(map.attackLink, `dm-link ${cut || hot ? "bad" : ""}`);
     look(map.stop, `dm-stop ${cut ? "" : "hidden"}`);
-    map.label.textContent = cut ? `${r.kind === "rate_limit" ? "Slowed" : "Blocked"} at switch ${r.switch}` : hot ? "Attacking" : "";
+    map.label.textContent = cut ? `${r.kind === "rate_limit" ? "Slowed" : "Blocked"} at ${group(r) ? "their own switches" : `switch ${r.switch}`}` : hot ? "Attacking" : "";
+    for (const h of ["client_3", "client_4"]) {
+      const mine = helper(h) && (cut || hot);
+      look(map[h].g, `dm-node ${mine ? cut ? "blocked" : "bad" : "ok"}`);
+      look(map[`${h}_link`], `dm-link ${mine ? "bad" : ""}`);
+      map[h].title.textContent = mine ? "Attacker" : "Visitor";
+    }
     look(map.server.g, `dm-node ${hot && !cut ? "warn" : "ok"}`);
     map.server.sub.textContent = hot && !cut ? "under attack" : "10.0.0.10";
   }
   let view = { r: null, now: 0 };
+  const helper = h => !!view.r && group(view.r) && view.r.sources.some(x => x.host === h);
+  const visiting = h => state.visitors_on && !(helper(h) && (attacking(view) || restricted(view.r)));
   const ROUTES = [
     { kind: "good", path: ["client_2", "s1", "s2", "server"], every: 900, on: () => state.visitors_on },
-    { kind: "good", path: ["client_3", "s2", "server"], every: 1100, on: () => state.visitors_on },
-    { kind: "good", path: ["client_4", "s2", "server"], every: 1300, on: () => state.visitors_on },
+    { kind: "good", path: ["client_3", "s2", "server"], every: 1100, on: () => visiting("client_3") },
+    { kind: "good", path: ["client_4", "s2", "server"], every: 1300, on: () => visiting("client_4") },
     { kind: "bad", path: ["tester", "s1", "s2", "server"], every: 70, on: () => attacking(view) && !restricted(view.r) },
+    { kind: "bad", path: ["client_3", "s2", "server"], every: 160, on: () => helper("client_3") && attacking(view) && !restricted(view.r) },
+    { kind: "bad", path: ["client_4", "s2", "server"], every: 160, on: () => helper("client_4") && attacking(view) && !restricted(view.r) },
     { kind: "bad", path: ["tester", "stop"], every: 160, on: () => attacking(view) && restricted(view.r) },
   ];
   let dots = [];
@@ -365,16 +384,16 @@
           : r.protection ? ["warning", "Detected, but the attack ended before a block"] : ["critical", "Detected but not stopped: protection was off"];
     box.append(el("div", { class: `notice ${verdict[0]} verdict` }, el("strong", { text: verdict[1] })), el("div", { class: "grid two" }, [
       kv([
-        ["Attacker", `${r.source_host} · ${r.source_ip}`],
-        ["Peak rate", r.peak_rps ? `${fmtNum(r.peak_rps, 0)} requests/s${r.limit ? ` (limit ${fmtNum(r.limit, 0)})` : ""}` : "—"],
+        [group(r) ? "Attackers" : "Attacker", r.sources.map(x => `${x.host} · ${x.ip}`).join(", ")],
+        ["Peak rate", r.peak_rps ? `${fmtNum(r.peak_rps, 0)} ${guessing(r) ? "wrong passwords" : "requests"}/s${group(r) ? " in total" : r.limit ? ` (limit ${fmtNum(r.limit, 0)})` : ""}` : "—"],
         ["Reached the website", `${r.requests_reached.toLocaleString()} requests`],
         ["Failed for the attacker", `${r.requests_failed.toLocaleString()} requests`],
         ["Pages hit", r.pages.length ? r.pages.map(p => `${p.path} ×${p.hits.toLocaleString()}`).join(", ") : "—"],
       ]), kv([
         ["Detected", delta(r.detected_at)],
-        ["Blocked", r.blocked_at ? `${delta(r.blocked_at)}, on switch ${r.switch}` : "Not blocked"],
+        ["Blocked", r.blocked_at ? `${delta(r.blocked_at)}${group(r) ? ", each on its own switch" : `, on switch ${r.switch}`}` : "Not blocked"],
         ["Website recovered", delta(r.recovered_at)],
-        ["Device unblocked", r.released_at ? clock(r.released_at) : restricted(r) ? "Still blocked" : "—"],
+        [group(r) ? "Devices unblocked" : "Device unblocked", r.released_at ? clock(r.released_at) : restricted(r) ? "Still blocked" : "—"],
         ["OpenFlow rule", r.rule ? el("span", { class: "mono", text: `cookie 0x${r.rule.cookie} · priority ${r.rule.priority}` }) : "—"],
       ])]));
     if (r.explanation) box.append(el("details", {}, [el("summary", { text: "Engine's own explanation" }), el("p", { class: "muted small", text: r.explanation })]));
@@ -407,6 +426,14 @@
   // these cards are redrawn as numbers change: never swap a button out between press and release
   for (const id of ["device", "culprit"]) $(id).addEventListener("pointerdown", () => { pressedAt = performance.now(); });
   for (const ev of ["pointerup", "pointercancel"]) window.addEventListener(ev, () => setTimeout(() => { pressedAt = -1e9; }, 50));
+  async function unblockAll(r) {
+    const held = r.sources.filter(x => x.mitigation_id && !x.released_at);
+    if (!await confirmAction(`Unblock ${held.length} machines?`, `${held.map(x => x.host).join(", ")} will be able to use the network again.`, "Unblock all")) return;
+    for (const x of held) {
+      try { await api("POST", `/api/mitigations/${x.mitigation_id}/release`, { confirm: true }); } catch (e) { toast(`${x.host}: ${e.message}`, "error"); }
+    }
+    await refresh();
+  }
   const blockId = () => device && device.block ? device.block.id : 0;
   async function testAccess() {
     if (testing) return;
@@ -422,16 +449,16 @@
     const [cls, title, text] = testing ? ["", `${device.name} is trying to open Rydex…`, "This takes up to 3 seconds."]
       : access.error ? ["warning", "The test could not run", access.error]
         : access.reached ? ["good", "Access works", `${device.name} opened Rydex in ${ms(access.ms)}.`]
-          : access.block ? ["critical", "Access refused", `${device.name} tried to open Rydex for 3 seconds and got no answer. The switch dropped its request.`]
+          : access.block ? ["critical", "Access refused", `The block works. ${device.name} asked for Rydex and the switch dropped the request.`]
             : ["warning", "No answer", `${device.name} is not blocked, but Rydex did not answer within 3 seconds.`];
     return el("div", { class: `notice access ${cls}` }, [el("strong", { text: title }), el("span", { text })]);
   }
   function drawDevice(v) {
     if (performance.now() - pressedAt < 1500) return;
-    const known = !!v.r && !!v.r.detected_at && !!device, blocked = known && restricted(v.r) && !!device.block;
+    const known = !!v.r && !!v.r.detected_at && !!device, many = known && group(v.r), blocked = known && restricted(v.r) && (many || !!device.block);
     const freed = known && !!v.r.released_at && !device.block;
     if (access && access.block !== blockId()) access = null;
-    const key = JSON.stringify([known, blocked, freed, device, access, testing, !!play]);
+    const key = JSON.stringify([known, blocked, freed, many && v.r.sources, device, access, testing, !!play]);
     if (key === deviceKey) return;
     deviceKey = key;
     const focused = document.activeElement ? document.activeElement.id : "";
@@ -446,12 +473,12 @@
     const check = id => el("button", { type: "button", id, disabled: testing, text: testing ? "Testing…" : "Test its access", onclick: testAccess });
     box.append(SNG.deviceView(shown, { onChange: refresh, extra: [check("btn-probe")], note: accessNote() }));
     if (blocked || freed) {
-      const n = blocked ? device.block.dropped_packets : null;
-      strip.append(el("div", { class: "culprit-who" }, [el("strong", { text: device.name }),
-        el("span", { class: "mono", text: `${device.ip} · ${device.switch}${device.port ? ` port ${device.port}` : ""}` }),
+      const n = blocked && device.block && !many ? device.block.dropped_packets : null;
+      strip.append(el("div", { class: "culprit-who" }, [el("strong", { text: many ? `${v.r.sources.length} machines` : device.name }),
+        el("span", { class: "mono", text: many ? v.r.sources.map(x => x.host).join(", ") : `${device.ip} · ${device.switch}${device.port ? ` port ${device.port}` : ""}` }),
         el("span", { text: freed ? "Unblocked" : n === null || n === undefined ? "Blocked" : `Blocked · ${n.toLocaleString()} packets dropped` })]),
         el("div", { class: "culprit-do" }, [check("btn-probe-now"),
-          blocked ? el("button", { type: "button", class: "primary", id: "btn-unblock-now", text: "Unblock", onclick: () => SNG.unblockDevice(device, refresh) }) : null]),
+          blocked ? el("button", { type: "button", class: "primary", id: "btn-unblock-now", text: many ? "Unblock all" : "Unblock", onclick: () => many ? unblockAll(v.r) : SNG.unblockDevice(device, refresh) }) : null]),
         accessNote() || "");
     }
     if (focused && $(focused) && document.activeElement !== $(focused)) $(focused).focus({ preventScroll: true });

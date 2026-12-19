@@ -375,6 +375,53 @@ class EngineScenarioTests(unittest.TestCase):
         self.assertEqual(m[0].source_ip, TESTER)
         self.assertEqual(self.incidents()[0].metric, "http_requests_per_second")
 
+    def _web(self, seconds, rates, logins=None):
+        """Advance second by second with these request (and failed login) rates per source."""
+        self.web = getattr(self, "web", {ip: 0 for ip in rates})
+        self.fails = getattr(self, "fails", {ip: 0 for ip in (logins or {})})
+        for _ in range(seconds):
+            self.clock.t += 1
+            for ip, n in rates.items():
+                self.web[ip] = self.web.get(ip, 0) + n
+            for ip, n in (logins or {}).items():
+                self.fails[ip] = self.fails.get(ip, 0) + n
+            self.metrics = {"timestamp": self.clock.t, "started_at": 1.0, "counters": dict(self.web),
+                            "failed_logins": dict(self.fails)}
+            self.engine.step()
+
+    def test_attack_shared_by_several_machines_is_blocked(self):
+        c2, c4 = "10.0.0.2", "10.0.0.4"
+        self.add_policy(metric="http_requests_per_second", threshold=50)
+        self.set_safe_mode(False)
+        self._web(5, {TESTER: 2, CLIENT3: 2, c4: 2, c2: 2, ADMIN: 2})
+        self._web(6, {TESTER: 35, CLIENT3: 35, c4: 35, c2: 2, ADMIN: 35})
+        self.assertEqual({m.source_ip for m in self.mitigations()}, {TESTER, CLIENT3, c4})  # not c2, never the admin
+        inc = next(i for i in self.incidents() if i.source_ip == c4)
+        self.assertEqual((inc.detection_method, inc.status), ("group_total", "mitigated"))
+        self.assertIn("machines together", inc.explanation)
+
+    def test_group_detection_leaves_ordinary_load_alone(self):
+        c2 = "10.0.0.2"
+        self.add_policy(metric="http_requests_per_second", threshold=50)
+        self.set_safe_mode(False)
+        self._web(5, {TESTER: 2, CLIENT3: 2, c2: 2})
+        self._web(6, {TESTER: 35, CLIENT3: 35, c2: 2})  # 70 in total: under the group limit of 75
+        self._web(6, {TESTER: 45, CLIENT3: 2, c2: 2})  # one busy machine is not a group
+        self._web(2, {TESTER: 40, CLIENT3: 40, c2: 2})  # two seconds: a short burst
+        self._web(5, {TESTER: 2, CLIENT3: 2, c2: 2})
+        self.assertEqual(self.mitigations(), [])
+        self._web(6, {TESTER: 300, CLIENT3: 30, c2: 2})  # a busy visitor beside one flooder stays free
+        self.assertEqual([m.source_ip for m in self.mitigations()], [TESTER])
+
+    def test_password_guessing_is_blocked_far_below_the_request_limit(self):
+        self.add_policy(name="web", metric="http_requests_per_second", threshold=50)
+        self.add_policy(name="login", metric="failed_logins_per_second", threshold=2)
+        self.set_safe_mode(False)
+        self._web(4, {TESTER: 1, CLIENT3: 2}, {TESTER: 0, CLIENT3: 0})
+        self._web(6, {TESTER: 6, CLIENT3: 2}, {TESTER: 6, CLIENT3: 1})
+        self.assertEqual([m.source_ip for m in self.mitigations()], [TESTER])
+        self.assertEqual({i.metric for i in self.incidents()}, {"failed_logins_per_second"})
+
     def test_heartbeat_written(self):
         self.tick(seconds=1)
         with self.db.session() as s:

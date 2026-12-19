@@ -43,6 +43,27 @@ class SiteTests(unittest.TestCase):
         for path in ("/index.php", "/img/car1.jpg", "/vendor/tailwind.js"):
             self.assertIn(path, web.SITE)
 
+    def test_failed_logins_are_counted_and_nothing_is_stored(self):
+        import http.client
+        server = web.Server(("127.0.0.1", 0), web.Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        subnet, web.LAB_SUBNET = web.LAB_SUBNET, web.ipaddress.ip_network("127.0.0.0/8")
+        self.addCleanup(setattr, web, "LAB_SUBNET", subnet)
+        conn = http.client.HTTPConnection(*server.server_address, timeout=5)
+        answers = []
+        for path, body in (("/login.php", "username=a&password=secret-xyz"), ("/login.php", ""), ("/other", "x"),
+                           ("/login.php", "x" * (web.MAX_FORM + 1))):
+            conn.request("POST", path, body=body)
+            r = conn.getresponse()
+            r.read()
+            answers.append(r.status)
+        self.assertEqual(answers, [401, 401, 404, 413])
+        doc = web._metrics_snapshot()
+        self.assertEqual(json.loads(doc)["failed_logins"]["127.0.0.1"], 2)
+        self.assertNotIn(b"secret-xyz", doc)
+
     def test_counts_per_page_and_bounds_memory(self):
         ip = "10.0.0.4"
         for i in range(web.MAX_PATHS + 25):
@@ -83,6 +104,22 @@ class ControlTests(unittest.TestCase):
         self.assertEqual(run["paths"], {"/": 30, "/index.php": 7})  # only this run's requests
         self.assertEqual(run["points"][0]["ok"], 5)
         self.assertEqual({h for h, _ in self.launched}, {"tester", "client_2", "client_3", "client_4"})
+
+    def test_attack_from_three_machines(self):
+        self.demo.handle({"cmd": "start", "scenario": "group"})
+        run = self._wait("running")
+        self.assertEqual([s["host"] for s in run["sources"]], ["tester", "client_3", "client_4"])
+        self.assertEqual([h for h, argv in self.launched if "visitor" in argv], ["client_2"])
+        self.assertEqual({h for h, argv in self.launched if "flood" in argv}, {"tester", "client_3", "client_4"})
+        self.demo.handle({"cmd": "stop"})
+        run = self._wait("stopped")
+        self.assertEqual([p["sent"] for p in run["points"]], [15])  # one second, all machines added up
+        self.assertEqual({h for h, argv in self.launched if "visitor" in argv}, {"client_2", "client_3", "client_4"})
+
+    def test_password_guessing_uses_the_sign_in_page(self):
+        self.demo.handle({"cmd": "start", "scenario": "password"})
+        self._wait("running")
+        self.assertEqual([h for h, argv in self.launched if "guess" in argv], ["tester"])
 
     def test_previous_attack_does_not_spoil_the_before_figure(self):
         self.demo.handle({"cmd": "start", "scenario": "flood"})
@@ -135,7 +172,7 @@ class ReportTests(unittest.TestCase):
                             switch_name="s1", kind="temporary_block", duration_seconds=30, flow_rules=[])
         inc = SimpleNamespace(id=9, mitigations=[m], opened_at=self._at(2), closed_at=self._at(42), status="recovered",
                               detection_method="fixed_threshold", explanation="x", guard=None, observed_value=118.0,
-                              threshold=50.0)
+                              threshold=50.0, metric="http_requests_per_second")
         r = demo_service.report(self._run(), inc, self.T + 60)
         self.assertEqual((r["detected_at"], r["blocked_at"]), (self.T + 2, self.T + 5))
         self.assertEqual((r["visit_ms_before"], r["visit_ms_attack"], r["visit_ms_after"]), (4, 500, 5))
@@ -148,7 +185,7 @@ class ReportTests(unittest.TestCase):
                             switch_name="s1", kind="temporary_block", duration_seconds=None, flow_rules=[])
         inc = SimpleNamespace(id=9, mitigations=[m], opened_at=self._at(1), closed_at=None, status="mitigated",
                               detection_method="fixed_threshold", explanation="x", guard=None, observed_value=118.0,
-                              threshold=50.0)
+                              threshold=50.0, metric="http_requests_per_second")
         run = self._run()
         run["visitor_points"] = [visit(-3, 4), visit(2, 300), visit(4, 250), visit(5, 5), visit(6, 90), visit(7, 5, 1),
                                  visit(8, 5), visit(9, 4)]

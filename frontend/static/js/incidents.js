@@ -8,13 +8,14 @@ window.SNGIncident = (() => {
 
   function trail(i) {
     const steps = [];
-    const unit = i.metric.endsWith("bits_per_second") ? "bit/s" : i.metric.startsWith("http") ? "req/s" : "pkt/s";
+    const group = i.detection_method === "group_total", server = /^(http|failed)/.test(i.metric);
+    const unit = i.metric.endsWith("bits_per_second") ? "bit/s" : i.metric.startsWith("http") ? "req/s" : i.metric.startsWith("failed") ? "failed logins/s" : "pkt/s";
     const label = { packets_per_second: "packet rate", bits_per_second: "bit rate",
-                    http_requests_per_second: "HTTP request rate" }[i.metric] || humanize(i.metric);
+                    http_requests_per_second: "HTTP request rate", failed_logins_per_second: "failed login rate" }[i.metric] || humanize(i.metric);
     steps.push([`Measured ${label} `, el("strong", { text: `${fmtNum(i.observed_value, 1)} ${unit}` }),
       ` from `, el("span", { class: "mono", text: i.source_ip }),
-      i.metric.startsWith("http") ? " (reported by the lab web server)." : " (OpenFlow flow counters on its ingress switch)."]);
-    steps.push([`Compared with the policy threshold `, el("strong", { text: `${fmtNum(i.threshold, 1)} ${unit}` }),
+      server ? " (reported by the lab web server)." : " (OpenFlow flow counters on its ingress switch)."]);
+    steps.push([group ? "Other machines did the same. Compared with the share each one may send in a group, " : "Compared with the policy threshold ", el("strong", { text: `${fmtNum(i.threshold, 1)} ${unit}` }),
       i.threat_level === "critical"
         ? ` and found above it for ${fmtNum(i.sustained_seconds ?? 0, 1)} s without a gap → `
         : ` → above the warning level but not sustained long enough for CRITICAL → `,
@@ -60,7 +61,7 @@ window.SNGIncident = (() => {
         el("hr"),
         kv([
           ["Source", el("span", { class: "mono", text: i.source_ip })], ["Destination", i.destination_ip || "—"],
-          ["Detection method", i.detection_method === "adaptive_baseline" ? "Adaptive" : "Fixed limit"],
+          ["Detection method", { adaptive_baseline: "Adaptive", group_total: "Several machines together" }[i.detection_method] || "Fixed limit"],
           ["Policy", i.policy ? `#${i.policy.id} ${i.policy.name}${i.policy.deleted ? " (deleted)" : ""}` : "—"],
           ["Detected", fmtTime(i.opened_at, true)], ["Closed", fmtTime(i.closed_at, true)],
         ]),

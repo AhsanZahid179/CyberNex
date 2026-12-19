@@ -20,6 +20,10 @@ class Metric(str, Enum):
     HTTP_REQUESTS_PER_SECOND = "http_requests_per_second"
     PACKETS_PER_SECOND = "packets_per_second"
     BITS_PER_SECOND = "bits_per_second"
+    FAILED_LOGINS_PER_SECOND = "failed_logins_per_second"
+
+
+SERVER_METRICS = (Metric.HTTP_REQUESTS_PER_SECOND, Metric.FAILED_LOGINS_PER_SECOND)  # counted by the web server
 
 
 class ResponseAction(str, Enum):
@@ -40,6 +44,7 @@ METRICS = {
     Metric.HTTP_REQUESTS_PER_SECOND: MetricInfo("server_reported", "req/s", 1_000_000),
     Metric.PACKETS_PER_SECOND: MetricInfo("switch_measured", "pkt/s", 10_000_000),
     Metric.BITS_PER_SECOND: MetricInfo("switch_measured", "bit/s", 10_000_000_000),
+    Metric.FAILED_LOGINS_PER_SECOND: MetricInfo("server_reported", "failed logins/s", 10_000),
 }
 
 # Responses that install a temporary OpenFlow rule and therefore need an expiry.
@@ -143,9 +148,9 @@ def validate_policy(data: Any) -> ValidationResult:
         except ValueError:
             result.add("metric", "unsupported metric; allowed: " + ", ".join(m.value for m in Metric))
 
-    if metric is Metric.HTTP_REQUESTS_PER_SECOND and target_host is not None \
+    if metric in SERVER_METRICS and target_host is not None \
             and target_host.role is not net.HostRole.SERVER:
-        result.add("target", "HTTP request metrics are only available for web server targets")
+        result.add("target", "HTTP request and login metrics are only available for web server targets")
 
     threshold = data.get("threshold")
     if threshold is not None:

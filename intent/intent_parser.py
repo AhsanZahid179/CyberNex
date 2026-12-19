@@ -8,7 +8,7 @@ Supported shape (word order is flexible):
     <target> ... more than <N> <unit> per second [for <D> seconds] ... <response> [for <T> seconds]
 
     target   : a lab host id, Mininet name, IP or alias (e.g. "web server")
-    unit     : HTTP requests | requests | packets | kbps | Mbps | Gbps
+    unit     : HTTP requests | requests | failed logins | packets | kbps | Mbps | Gbps
     response : block / restrict / drop / isolate  -> temporary_block
                rate-limit / throttle ... to <R> kbps|Mbps -> rate_limit
                warn / alert / notify               -> warning
@@ -43,7 +43,7 @@ _NUMBER_WORDS = {
 _THRESHOLD_RE = re.compile(
     r"(?:more than|greater than|over|above|exceeds?|exceeding|>)\s*"
     r"(?P<num>\d+(?:\.\d+)?)\s*(?P<mult>k|thousand)?\s*"
-    r"(?P<unit>http requests?|http reqs?|requests?|reqs?|packets?|pkts?|gbps|mbps|kbps)"
+    r"(?P<unit>(?:failed|wrong) (?:logins?|log-ins?|passwords?)(?: attempts?)?|http requests?|http reqs?|requests?|reqs?|packets?|pkts?|gbps|mbps|kbps)"
     r"(?P<per>\s*(?:per second|per sec|a second|each second|/s|/sec))?"
 )
 _DURATION_RE = re.compile(
@@ -77,6 +77,7 @@ _METRIC_SHORT = {
     Metric.HTTP_REQUESTS_PER_SECOND: "HTTP flood guard",
     Metric.PACKETS_PER_SECOND: "packet rate guard",
     Metric.BITS_PER_SECOND: "bandwidth guard",
+    Metric.FAILED_LOGINS_PER_SECOND: "password guessing guard",
 }
 
 
@@ -178,7 +179,9 @@ def parse_intent(text: str, name: Optional[str] = None) -> ParseResult:
         else:
             if not m.group("per"):
                 result.errors.append("rate unit missing: say 'per second' (e.g. '500 requests per second')")
-            if unit.startswith(("packet", "pkt")):
+            if unit.startswith(("failed", "wrong")):
+                metric = Metric.FAILED_LOGINS_PER_SECOND
+            elif unit.startswith(("packet", "pkt")):
                 metric = Metric.PACKETS_PER_SECOND
             else:
                 metric = Metric.HTTP_REQUESTS_PER_SECOND

@@ -96,7 +96,7 @@ Command-line equivalents: `.venv/bin/python scripts/admin_tool.py --help`.
 ## Tests and verification
 
 ```bash
-.venv/bin/python -m unittest discover -s tests          # 119 tests
+.venv/bin/python -m unittest discover -s tests          # 125 tests
 sudo bash scripts/gate_phase6.sh                        # live end-to-end web + enforcement gate
 sudo python3 experiments/runner.py --runs 5             # Scenario A/B experiments (about 30 min)
 sudo python3 experiments/resilience.py                  # controller / engine / switch restarts

@@ -44,12 +44,12 @@ def _epoch(dt) -> float | None:
     return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).timestamp()
 
 
-def incident_for(session, run: dict) -> SecurityIncident | None:
-    """The first incident the engine opened for the attacker during this run."""
+def incident_for(session, run: dict, source_ip: str | None = None) -> SecurityIncident | None:
+    """The first incident the engine opened for the attacker (or another source) during this run."""
     if run.get("started_at") is None:
         return None
     lo = datetime.fromtimestamp(run["started_at"], tz=timezone.utc) - timedelta(seconds=1)
-    q = select(SecurityIncident).where(SecurityIncident.source_ip == run["source_ip"],
+    q = select(SecurityIncident).where(SecurityIncident.source_ip == (source_ip or run["source_ip"]),
                                        SecurityIncident.opened_at >= lo)
     if run.get("ended_at"):
         q = q.where(SecurityIncident.opened_at <= datetime.fromtimestamp(run["ended_at"], tz=timezone.utc)
@@ -57,16 +57,30 @@ def incident_for(session, run: dict) -> SecurityIncident | None:
     return session.scalars(q.order_by(SecurityIncident.opened_at).limit(1)).first()
 
 
-def busy_reason(session, source_ip: str) -> str | None:
+def busy_reason(session, source_ip: str, name: str = "The attacker") -> str | None:
     """Why a new run would give a misleading report, or None when the attacker is fully recovered."""
     if session.scalars(select(MitigationAction.id).where(MitigationAction.source_ip == source_ip,
                                                          MitigationAction.status.in_(("pending", "installed")))
                        .limit(1)).first():
-        return "The attacker is still blocked. Unblock it to run another attack."
+        return f"{name} is still blocked. Unblock it to run another attack."
     if session.scalars(select(SecurityIncident.id).where(SecurityIncident.source_ip == source_ip,
                                                          SecurityIncident.closed_at.is_(None)).limit(1)).first():
         return "The last incident is still closing. Try again in a few seconds."
     return None
+
+
+def _mitigation(incident):
+    return next((m for m in sorted(incident.mitigations, key=lambda m: m.id) if m.installed_at), None) if incident else None
+
+
+def add_sources(report: dict, run: dict, incidents: list) -> None:
+    """Every machine of the run with its block. A shared attack is stopped only when all of them are
+    blocked, so the report's block time becomes the last one; it is released when all are."""
+    report["sources"] = []
+    for source, incident in zip(run.get("sources") or [], incidents):
+        m = _mitigation(incident)
+        report["sources"].append({**source, "blocked_at": _epoch(m.installed_at) if m else None,
+                                  "released_at": _epoch(m.released_at) if m else None, "mitigation_id": m.id if m else None})
 
 
 def _mean_ms(points: list, lo: float | None, hi: float | None) -> float | None:
@@ -93,14 +107,18 @@ def _recovery(visits: list, before: float | None, blocked: float, closed: float 
     return closed, None
 
 
-def report(run: dict, incident: SecurityIncident | None, now: float) -> dict:
+def report(run: dict, incident: SecurityIncident | None, now: float, others: tuple = ()) -> dict:
     """Timeline and figures for one run. `points` carry the time at the END of their second."""
     start, end = run.get("started_at"), run.get("ended_at")
     attack_at = run.get("attack_at")
-    mitigation = next((m for m in sorted(incident.mitigations, key=lambda m: m.id) if m.installed_at), None) \
-        if incident else None
+    mitigation = _mitigation(incident)
     blocked = _epoch(mitigation.installed_at) if mitigation else None
     released = _epoch(mitigation.released_at) if mitigation else None
+    if others:
+        blocks = [mitigation] + [_mitigation(i) for i in others]
+        whole = all(blocks)
+        blocked = max(_epoch(m.installed_at) for m in blocks) if whole else None
+        released = max(_epoch(m.released_at) for m in blocks) if whole and all(m.released_at for m in blocks) else None
     until = end or now
     visits = run.get("visitor_points") or []
     attack = [p for p in run.get("points") or [] if attack_at is not None and p["t"] > attack_at]
@@ -118,6 +136,7 @@ def report(run: dict, incident: SecurityIncident | None, now: float) -> dict:
         "visits": visits,
         "closed_at": _epoch(incident.closed_at) if incident else None,
         "incident_id": incident.id if incident else None,
+        "metric": incident.metric if incident else None,
         "incident_status": incident.status if incident else None,
         "method": incident.detection_method if incident else None,
         "explanation": incident.explanation if incident else None,

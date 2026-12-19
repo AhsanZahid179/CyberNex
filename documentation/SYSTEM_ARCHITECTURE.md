@@ -59,7 +59,7 @@ Mininet is started **without** NAT or a link to the host network, so lab traffic
 |---|---|---|---|
 | Switch flow stats (OpenFlow `OFPFlowStatsRequest`) | packets/bytes per flow → pps, bps per source | Counter deltas over the polling interval, reset-aware | "Switch-measured" |
 | Switch port stats (`OFPPortStatsRequest`) | per-port rx/tx, drops | Counter deltas | "Switch-measured" |
-| Web server metrics | HTTP requests per source per second | The lab web server counts requests and exposes them over a **Unix domain socket** (shared filesystem, no network exposure) | "Server-reported" |
+| Web server metrics | HTTP requests and failed logins per source per second | The lab web server counts requests and exposes them over a **Unix domain socket** (shared filesystem, no network exposure) | "Server-reported" |
 
 OpenFlow counters never become "HTTP requests per second". A policy names its metric, and the
 detector only evaluates it against the matching source.
@@ -71,7 +71,7 @@ an incomplete window can raise WARNING but never CRITICAL.
 ## 4. Security Pipeline
 
 ```
- samples ─► Detection (per source × policy, sliding window)
+ samples ─► Detection (per source × policy, sliding window; plus groups of sources)
               │  NORMAL / WARNING / CRITICAL + evidence
               ▼
            Decision Engine

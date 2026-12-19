@@ -5,7 +5,7 @@
   const form = $("builder");
   let meta = null, editingId = null, lastIntent = null;
 
-  const METRIC_NAME = { http_requests_per_second: "web requests per second", packets_per_second: "packets per second", bits_per_second: "bits per second" };
+  const METRIC_NAME = { http_requests_per_second: "web requests per second", packets_per_second: "packets per second", bits_per_second: "bits per second", failed_logins_per_second: "failed logins per second" };
   const RESPONSE_LABEL = { monitor_only: "Monitor only", warning: "Warn", rate_limit: "Rate-limit", temporary_block: "Temporary block" };
 
   function describe(p) {
@@ -72,7 +72,7 @@
     meta = await api("GET", "/api/policies/meta");
     const opts = (sel, items) => { clear(sel); for (const [v, t] of items) sel.append(el("option", { value: v, text: t })); };
     opts(form.elements.target, meta.targets.map(t => [t.host_id, `${t.host_id} (${t.ip}, ${t.role})`]));
-    const METRIC_LABEL = { http_requests_per_second: "HTTP requests/s", packets_per_second: "Packets/s", bits_per_second: "Bits/s" };
+    const METRIC_LABEL = { http_requests_per_second: "HTTP requests/s", packets_per_second: "Packets/s", bits_per_second: "Bits/s", failed_logins_per_second: "Failed logins/s" };
     opts(form.elements.metric, meta.metrics.map(m => [m.value, `${METRIC_LABEL[m.value] || m.value} (${m.source === "server_reported" ? "server" : "switch"})`]));
     opts(form.elements.response, meta.responses.map(r => [r, RESPONSE_LABEL[r] || r]));
     fillForm({ target: "web_server", metric: "http_requests_per_second", response: "temporary_block" });

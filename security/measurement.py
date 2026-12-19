@@ -13,7 +13,7 @@ escalates to CRITICAL on partial evidence.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 from network import network_config as net
@@ -44,6 +44,8 @@ class ServerReading:
     interval: Optional[float]
     rps: dict  # src ip -> requests/s
     complete: dict  # src ip -> bool
+    logins: dict = field(default_factory=dict)  # src ip -> failed logins/s
+    logins_complete: dict = field(default_factory=dict)
 
 
 def _ingress_dpid(ip: str) -> Optional[int]:
@@ -58,6 +60,7 @@ class TrafficMeter:
     def __init__(self, max_interval: float = 5.0, idle_forget_seconds: float = 120.0):
         self.flows = CounterRateTracker(max_interval=max_interval)
         self.http = CounterRateTracker(max_interval=max_interval)
+        self.logins = CounterRateTracker(max_interval=max_interval)
         self.idle_forget_seconds = idle_forget_seconds
         self._switch_ts: dict = {}  # dpid -> last snapshot timestamp
         self._server_ts: Optional[float] = None
@@ -127,14 +130,21 @@ class TrafficMeter:
         started = metrics.get("started_at")
         if self._server_started is not None and started != self._server_started:
             self.http = CounterRateTracker(max_interval=self.http.max_interval)  # server restarted
+            self.logins = CounterRateTracker(max_interval=self.logins.max_interval)
         self._server_started = started
         interval = None if self._server_ts is None else ts - self._server_ts
         self._server_ts = ts
-        rps, complete = {}, {}
-        for ip, count in (metrics.get("counters") or {}).items():
+        rps, complete = self._server_rates(self.http, metrics.get("counters"), ts)
+        logins, logins_complete = self._server_rates(self.logins, metrics.get("failed_logins"), ts)
+        return ServerReading(ts, interval, rps, complete, logins, logins_complete)
+
+    @staticmethod
+    def _server_rates(tracker: CounterRateTracker, counters: Optional[dict], ts) -> tuple:
+        rates, complete = {}, {}
+        for ip, count in (counters or {}).items():
             if not isinstance(count, int) or isinstance(count, bool) or count < 0:
                 continue
-            r = self.http.update(ip, count, 0, float(ts))
-            rps[ip] = r.pps if r.pps is not None else 0.0
+            r = tracker.update(ip, count, 0, float(ts))
+            rates[ip] = r.pps if r.pps is not None else 0.0
             complete[ip] = r.status is SampleStatus.OK
-        return ServerReading(ts, interval, rps, complete)
+        return rates, complete

@@ -35,6 +35,10 @@ SCENARIOS = {
     "flood": {"label": "Website flood", "profile": "200:25", "attack_offset": 0},
     # 30 s of polite traffic teaches the adaptive detector; then a rate below the fixed limit
     "sneaky": {"label": "Sneaky attack", "profile": "3:30,35:25", "attack_offset": 30},
+    # each machine stays under the limit of 50; together they send about 105
+    "group": {"label": "Attack from 3 machines", "profile": "35:25", "attack_offset": 0,
+              "hosts": ("tester", "client_3", "client_4")},
+    "password": {"label": "Password guessing", "profile": "6:25", "attack_offset": 0, "mode": "guess"},
 }
 
 
@@ -51,7 +55,7 @@ class DemoControl:
         self.visitor_procs: dict = {}
         self.visitor_points: deque = deque(maxlen=240)
         self.runs: deque = deque(maxlen=8)
-        self.attack_proc = None
+        self.attack_procs: list = []
         self._cancel = threading.Event()
         self._next_id = int(time.time())
         self.gateway = None
@@ -101,7 +105,7 @@ class DemoControl:
             listener.close()
 
     # ------------------------------------------------------------------ commands
-    def set_visitors(self, on: bool) -> None:
+    def set_visitors(self, on: bool, without: tuple = ()) -> None:
         with self.lock:
             if not on:
                 for proc in self.visitor_procs.values():
@@ -110,6 +114,9 @@ class DemoControl:
                 return
             for host in (VISITOR,) + OTHER_VISITORS:
                 old = self.visitor_procs.get(host)
+                if host in without:
+                    self._terminate(old)
+                    continue
                 if old is not None and old.poll() is None:
                     continue
                 sink = self._visitor_point if host == VISITOR else (lambda _doc: None)
@@ -126,67 +133,88 @@ class DemoControl:
             if self.runs and self.runs[-1]["status"] in ("preparing", "running"):
                 raise DemoError("an attack is already running")
             spec, host = SCENARIOS[scenario], net.host_by_id(ATTACKER)
+            hosts = spec.get("hosts", (ATTACKER,))
             # visits slowed by the previous attack must not count as this run's "before"
             previous = self.runs[-1]["ended_at"] + 3 if self.runs else 0
             visits_from = max(time.time() - 10, previous)
             self._next_id += 1
             run = {"id": self._next_id, "scenario": scenario, "label": spec["label"], "protection": bool(protection),
-                   "source_host": host.host_id, "source_ip": host.ip, "requested_at": time.time(), "visits_from": visits_from,
+                   "source_host": host.host_id, "source_ip": host.ip,
+                   "sources": [{"host": h, "ip": net.host_by_id(h).ip} for h in hosts], "requested_at": time.time(), "visits_from": visits_from,
                    "started_at": None, "attack_at": None, "ended_at": None, "status": "preparing",
                    "points": [], "visitor_points": [], "paths": {}}
             self.runs.append(run)
             self._cancel = threading.Event()
-            self.set_visitors(True)
+            self.set_visitors(True, without=hosts)  # an infected machine is not also a visitor
             threading.Thread(target=self._run, args=(run, spec, self._cancel), daemon=True).start()
             return run
 
-    def _paths(self) -> dict:
+    def _paths(self, run: dict) -> dict:
         try:
-            doc = self._read_metrics() or {}
-            return dict((doc.get("paths") or {}).get(net.host_by_id(ATTACKER).ip) or {})
+            paths = (self._read_metrics() or {}).get("paths") or {}
         except (OSError, ValueError):
             return {}
+        total: dict = {}
+        for source in run["sources"]:
+            for page, n in (paths.get(source["ip"]) or {}).items():
+                total[page] = total.get(page, 0) + n
+        return total
 
     def _run(self, run: dict, spec: dict, cancel: threading.Event) -> None:
         with self.lock:
             fresh = sum(1 for p in self.visitor_points if p["t"] > run["visits_from"] and p["ms"] is not None)
         if fresh < 5:
             cancel.wait(self.lead)
-        before, proc, reader = self._paths(), None, None
+        before, procs, readers = self._paths(run), [], []
 
-        def on_line(doc):
-            with self.lock:
-                run["points"].append(doc)
+        def sink():
+            seen = iter(range(10 ** 9))
+
+            def on_line(doc):  # the same second of every machine adds up to one point
+                with self.lock:
+                    i = next(seen)
+                    if i < len(run["points"]):
+                        for k in ("sent", "ok", "failed"):
+                            run["points"][i][k] += doc[k]
+                    else:
+                        run["points"].append(doc)
+            return on_line
         try:
             with self.lock:
                 if not cancel.is_set():
-                    proc, reader = self._start(ATTACKER, ["flood", "--profile", spec["profile"]], on_line)
-                    self.attack_proc = proc
+                    self.attack_procs = procs
+                    for source in run["sources"]:
+                        proc, reader = self._start(source["host"], [spec.get("mode", "flood"), "--profile", spec["profile"]], sink())
+                        procs.append(proc)
+                        readers.append(reader)
                     run["started_at"] = time.time()
                     run["attack_at"] = run["started_at"] + spec["attack_offset"]
                     run["status"] = "running"
-            while proc is not None and proc.poll() is None:
+            while any(p.poll() is None for p in procs):
                 self._update_paths(run, before)
                 cancel.wait(1.0) if not cancel.is_set() else time.sleep(0.2)
-            if reader is not None:
+            for reader in readers:
                 reader.join(2)
         finally:
             self._update_paths(run, before)
             with self.lock:
                 run["ended_at"] = time.time()
                 run["status"] = "stopped" if cancel.is_set() else "finished"
-                self.attack_proc = None
+                self.attack_procs = []
+                if self.visitor_procs:
+                    self.set_visitors(True)
 
     def _update_paths(self, run: dict, before: dict) -> None:
-        delta = {p: n - before.get(p, 0) for p, n in self._paths().items() if n > before.get(p, 0)}
+        delta = {p: n - before.get(p, 0) for p, n in self._paths(run).items() if n > before.get(p, 0)}
         with self.lock:
             run["paths"] = delta
 
     def stop(self) -> None:
         self._cancel.set()
         with self.lock:
-            proc = self.attack_proc
-        self._terminate(proc)
+            procs = list(self.attack_procs)
+        for proc in procs:
+            self._terminate(proc)
 
     def probe(self) -> dict:
         """Ask the attacking device to open the website once. Answers within about 4 s."""

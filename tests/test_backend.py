@@ -86,6 +86,10 @@ class BackendTests(unittest.TestCase):
             self.assertEqual(settings(), ["adaptive_baseline", True, True])  # protection is never switched on here
             self.assertEqual(self._api("POST", "/api/demo/start", {"scenario": "flood"}).status_code, 200)
             self.assertEqual(settings(), ["fixed_threshold", True, True])
+            for _ in range(2):  # the sign-in policy is created once
+                self.assertEqual(self._api("POST", "/api/demo/start", {"scenario": "password"}).status_code, 200)
+            self.assertEqual([p["metric"] for p in self.client.get("/api/policies").get_json()].count("failed_logins_per_second"), 1)
+            self.assertEqual(self._api("POST", "/api/demo/start", {"scenario": "group"}).status_code, 200)
         self.assertIn("settings_changed", self._audit_actions())
 
     def test_pages_render_and_old_threat_monitor_address_redirects(self):

@@ -16,7 +16,8 @@ from network import network_config as net
 from security.engine_service import DEFAULT_SOCKET, make_metrics_reader
 
 HTTP = "http_requests_per_second"
-UNITS = {HTTP: "requests/s", "packets_per_second": "packets/s", "bits_per_second": "bit/s"}
+UNITS = {HTTP: "requests/s", "packets_per_second": "packets/s", "bits_per_second": "bit/s",
+         "failed_logins_per_second": "failed logins/s"}
 
 
 def _epoch(dt):
@@ -51,6 +52,10 @@ def _signs(session, incident, web: dict) -> list:
     if incident is None:
         return []
     unit = UNITS.get(incident.metric, "")
+    if incident.detection_method == "group_total":
+        return [f"Sent {incident.observed_value:,.0f} {unit}, under the limit on its own.",
+                "Other machines did the same at the same moment. Together they went over the limit.",
+                f"This lasted {incident.sustained_seconds:.0f} s, so it was not a short burst."]
     out = [f"Sent up to {incident.observed_value:,.0f} {unit}; the limit is {incident.threshold:,.0f}."]
     if incident.metric == HTTP:
         normal = _normal_rate(session, incident)

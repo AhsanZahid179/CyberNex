@@ -8,7 +8,7 @@ Last updated: 2026-12-19
 
 Live Demo page with the Rydex website, held blocks, attacker device details, access test, PDF report, presentation
 view and the How it works page. The Threat Monitor page became the "Happening now" filter on Incidents.
-Checked on 2026-12-19: 119 unit tests; every page and button in a browser rehearsal with a simulated controller;
+Checked on 2026-12-19: 125 unit tests; every page and button in a browser rehearsal with a simulated controller;
 attack, block, access test and unblock, plus a timed block and a rate limit, on the real lab switches.
 The phase gates and the resilience suite below were last run on 2026-12-17, before these changes.
 
@@ -32,7 +32,7 @@ The phase gates and the resilience suite below were last run on 2026-12-17, befo
 |---|---|---|
 | Lab | 2 OVS switches (s1, s2, OpenFlow 1.3, fail-mode secure), 6 hosts on 10.0.0.0/24, lab web server on web_server:80 with request counters on a 0600 Unix socket; optional tc-shaped s1–s2 trunk for experiments | gate 3 |
 | Controller | OS-Ken app: table 0 security (drop prio 2000, meter prio 1000), table 1 learning forwarding; per-source flow stats; rules installed with barrier + read-back, cookie namespace 0x53E7; REST on 127.0.0.1:8081 with bearer token; unknown DPIDs rejected | gate 3 |
-| Engine | Measures switch pps/bps per source and server HTTP rps; fixed or adaptive detection with sustained-evidence rule; decision guards (safe mode, protected hosts, lab-only sources, controller down, duplicates, flapping escalation); verified install, timed expiry with a switch hard-timeout backstop, reconciliation against the switches | gates 4–5, resilience |
+| Engine | Measures switch pps/bps per source and server HTTP rps and failed logins; fixed or adaptive detection per source, plus group detection (sources under the limit that exceed 1.5x of it together) with sustained-evidence rule; decision guards (safe mode, protected hosts, lab-only sources, controller down, duplicates, flapping escalation); verified install, timed expiry with a switch hard-timeout backstop, reconciliation against the switches | gates 4–5, resilience |
 | Intents | Restricted natural-language intent → previewed policy with listed assumptions → strict validation | gate 5, unit tests |
 | Web | Flask on waitress, Argon2id, CSRF, lockout, strict CSP, SameSite=Strict sessions (30 min), 9 pages, manual block/rate-limit with confirmation, live status pills | gate 6, UI check, screenshots |
 | Experiments | `experiments/runner.py` (fresh DB per run), `experiments/resilience.py` | `experiments/results/summary.md` |
@@ -83,7 +83,7 @@ the controller kept a stale registry entry and refused to block the same source 
 | ~~Session refreshed by dashboard polling~~ | **Fixed 2026-12-17:** only real input (pointer, keys, scroll) and page loads count as activity; sign-out after 15 min idle (warning 60 s before) and 8 h after sign-in. Unit tests + browser test with a 1 min timeout |
 | Session cookie not `Secure` | The app serves plain HTTP on loopback only; set `SENTRY_COOKIE_SECURE=true` behind HTTPS |
 | A local process could connect to 127.0.0.1:6653 claiming a configured DPID | OpenFlow listens on loopback only; anyone able to do this already has a local account on the lab machine |
-| Detection granularity is per source IP | Spoofed or distributed (many-source) floods are out of scope for this lab |
+| Group detection needs each source above 25% of the limit | Floods spread more thinly, and spoofed sources, are not caught; several busy honest sources could look like a group. Rehearsed with three sources |
 | Experiments are single-machine | Absolute latencies reflect WSL2 on a laptop; comparisons between scenarios are the meaningful result |
 
 ## Phase 1 log

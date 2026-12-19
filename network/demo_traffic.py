@@ -7,6 +7,7 @@ happened, so the dashboard shows measurements and never invented numbers.
 
     visitor --dst 10.0.0.10 --rps 2
     flood   --dst 10.0.0.10 --profile 200:25 --workers 16
+    guess   --dst 10.0.0.10 --profile 6:25      (wrong passwords sent to the sign-in page)
 """
 from __future__ import annotations
 
@@ -26,7 +27,8 @@ from network.traffic import lab_target, parse_profile  # noqa: E402
 FLOOD_PATHS = ("/", "/index.php", "/img/logo.png")
 # Truthful names: the flood says what it is. Real attackers can fake this, so it is evidence
 # shown to the administrator and never the reason for a block.
-AGENTS = {"visitor": "Mozilla/5.0 (X11; Linux x86_64) SentryLabVisitor/1.0", "flood": "http-flood-tool/1.0 (python)"}
+AGENTS = {"visitor": "Mozilla/5.0 (X11; Linux x86_64) SentryLabVisitor/1.0", "flood": "http-flood-tool/1.0 (python)",
+          "guess": "password-guesser/1.0 (python)"}
 MAX_RPS, MAX_SECONDS, MAX_WORKERS = 500, 120, 32
 
 
@@ -66,6 +68,16 @@ def fetch(conn: http.client.HTTPConnection, path: str, agent: str) -> None:
         raise OSError(f"HTTP {resp.status}")
 
 
+def guess(conn: http.client.HTTPConnection, n: int) -> None:
+    """One wrong password. The lab copy has no accounts, so "refused" is the normal answer."""
+    conn.request("POST", "/login.php", body=f"username=admin&password=guess{n}", headers={
+        "User-Agent": AGENTS["guess"], "Content-Type": "application/x-www-form-urlencoded"})
+    resp = conn.getresponse()
+    resp.read()
+    if resp.status != 401:
+        raise OSError(f"HTTP {resp.status}")
+
+
 def visitor(a, stop: threading.Event, tally: Tally) -> None:
     """One person opening the home page again and again, on a new connection each time."""
     while not stop.is_set():
@@ -99,7 +111,10 @@ def flood_worker(a, n: int, stop: threading.Event, tally: Tally) -> None:
             if conn is None:
                 conn = http.client.HTTPConnection(a.dst, a.port, timeout=2)
             try:
-                fetch(conn, FLOOD_PATHS[i % len(FLOOD_PATHS)], AGENTS["flood"])
+                if a.mode == "guess":
+                    guess(conn, i)
+                else:
+                    fetch(conn, FLOOD_PATHS[i % len(FLOOD_PATHS)], AGENTS["flood"])
                 tally.add(True, (time.perf_counter() - now) * 1000)
             except (OSError, http.client.HTTPException):
                 tally.add(False, 0)
@@ -132,7 +147,7 @@ def drop_privileges(uid, gid) -> None:
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("mode", choices=("visitor", "flood", "probe"))
+    p.add_argument("mode", choices=("visitor", "flood", "guess", "probe"))
     p.add_argument("--dst", type=lab_target, required=True)
     p.add_argument("--port", type=int, default=80)
     p.add_argument("--rps", type=float, default=2)
@@ -143,9 +158,9 @@ def main() -> int:
     a = p.parse_args()
     if not 0 < a.rps <= 20 or not 1 <= a.workers <= MAX_WORKERS:
         p.error("rate or workers out of range")
-    if a.mode == "flood":
+    if a.mode in ("flood", "guess"):
         if not a.profile:
-            p.error("flood needs --profile")
+            p.error(f"{a.mode} needs --profile")
         if any(not 0 < r <= MAX_RPS or s <= 0 for r, s in a.profile) or sum(s for _, s in a.profile) > MAX_SECONDS:
             p.error(f"profile limits: {MAX_RPS} requests/s, {MAX_SECONDS} s in total")
     drop_privileges(a.uid, a.gid)

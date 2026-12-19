@@ -5,6 +5,7 @@
     server metrics ───┘                        │
                                                ▼
               enabled policies ─► ThresholdDetector (per policy × source)
+                                              + GroupDetector (several sources together)
                                                ▼
                                          DecisionEngine (guards: protected, safe mode, controller, duplicates…)
                                                ▼
@@ -31,12 +32,13 @@ from backend.services import audit, settings_service
 from controller import rules as R
 from database.models import (FlowRule, MitigationAction, NetworkDevice, NetworkHost, SecurityIncident,
                              SecurityPolicy, SystemSetting, TrafficStatistic, utcnow)
-from intent.policy_validator import METRICS, Metric, ResponseAction
+from intent.policy_validator import SERVER_METRICS, Metric
 from network import network_config as net
 from security import mitigation_service
 from security.decision_engine import DecisionAction, DecisionEngine, EngineContext
 from security.detection_engine import (AdaptiveDetector, Observation, PolicyThreshold, ThreatState,
                                        ThresholdDetector)
+from security.group_detector import METHOD as GROUP_METHOD, GroupDetector
 from security.measurement import TrafficMeter
 from security.recovery import ActiveMitigation, MitigationKind, MitigationRegistry, Origin
 
@@ -79,6 +81,7 @@ class SecurityEngine:
         self.mono = mono  # monotonic clock: freshness of controller statistics
         self.meter = TrafficMeter()
         self.detector = ThresholdDetector()
+        self.group = GroupDetector()
         self.detection_mode = "fixed_threshold"  # system setting `detection_mode` switches it per cycle
         self.registry = MitigationRegistry()
         self.decisions = DecisionEngine(self.registry)
@@ -148,11 +151,15 @@ class SecurityEngine:
                             controller_connected=report.controller_connected and connected_switches > 0,
                             hold_blocks=bool(settings.get("hold_blocks", False)))
         for policy in policies:
-            for source, obs in self._observations(policy, switch_reading, server_reading):
+            threshold = PolicyThreshold(policy["id"], float(policy["threshold"]), float(policy["duration_seconds"]),
+                                        float(policy.get("warning_ratio") or 0.8))
+            observed = list(self._observations(policy, switch_reading, server_reading))
+            group = self.group.observe(threshold, {ip: o for ip, o in observed if not net.is_protected_ip(ip)})
+            for source, obs in observed:
                 report.observations += 1
-                threshold = PolicyThreshold(policy["id"], float(policy["threshold"]), float(policy["duration_seconds"]),
-                                            float(policy.get("warning_ratio") or 0.8))
                 assessment = self.detector.observe(threshold, source, obs)
+                if source in group and assessment.state is not ThreatState.CRITICAL:
+                    assessment = group[source]
                 decision = self.decisions.decide(assessment, policy, ctx)
                 report.decisions[decision.action.value] = report.decisions.get(decision.action.value, 0) + 1
                 installed = self._apply(policy, assessment, decision, now)
@@ -175,17 +182,19 @@ class SecurityEngine:
         target = net.host_by_id(policy["target"])
         if target is None:
             return
-        if metric is Metric.HTTP_REQUESTS_PER_SECOND:
+        if metric in SERVER_METRICS:
             if srv is None or srv.interval is None:
                 return
-            for ip, rps in srv.rps.items():
+            rates, complete = ((srv.rps, srv.complete) if metric is Metric.HTTP_REQUESTS_PER_SECOND
+                               else (srv.logins, srv.logins_complete))
+            for ip, rate in rates.items():
                 if ip == target.ip:
                     continue
-                yield ip, Observation(srv.timestamp, rps, srv.interval, srv.complete.get(ip, False))
+                yield ip, Observation(srv.timestamp, rate, srv.interval, complete.get(ip, False))
             # After a lab restart the server has no counter for an earlier attacker. No requests is a
             # real zero, so its incident can still close.
             for h in net.HOSTS:
-                if h.ip != target.ip and h.ip not in srv.rps and (policy["id"], h.ip) in self._open_keys_cache:
+                if h.ip != target.ip and h.ip not in rates and (policy["id"], h.ip) in self._open_keys_cache:
                     yield h.ip, Observation(srv.timestamp, 0.0, srv.interval, True)
             return
         if sw is None or sw.interval is None:
@@ -299,6 +308,8 @@ class SecurityEngine:
             else:
                 if assessment.state is ThreatState.CRITICAL and inc.threat_level != "critical":
                     inc.threat_level = "critical"
+                    if assessment.method == GROUP_METHOD:
+                        inc.detection_method, inc.threshold = assessment.method, assessment.threshold
                 inc.observed_value = max(inc.observed_value or 0, assessment.observed)
                 inc.sustained_seconds = max(inc.sustained_seconds or 0, assessment.sustained_seconds)
                 in_backoff = (decision.action is DecisionAction.ENFORCE
@@ -348,6 +359,7 @@ class SecurityEngine:
                                                        policy_id=policy["id"],
                                                        incident_id=incident_id))
                     self.detector.forget(source=assessment.source)
+                    self.group.forget(source=assessment.source)
                     LOG.info("mitigation %s installed: %s %s %s", m.id, kind, m.source_ip,
                              f"for {m.duration_seconds}s" if m.duration_seconds else "until released")
                 else:
@@ -413,6 +425,7 @@ class SecurityEngine:
             self._release_failures.pop(m.mitigation_id, None)
             self.registry.release(m.mitigation_id, now, "expired")
             self.detector.forget(source=m.source_ip)
+            self.group.forget(source=m.source_ip)
             released += 1
             with self.db.session() as s:
                 if m.incident_id:
@@ -540,5 +553,6 @@ class SecurityEngine:
             old = self._policy_versions.get(pid)
             if old is not None and old != version:
                 self.detector.forget(policy_id=pid)
+                self.group.forget(policy_id=pid)
                 self.decisions.forget_alerts()
         self._policy_versions = dict(versions)

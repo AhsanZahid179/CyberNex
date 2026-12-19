@@ -29,6 +29,8 @@ waits until you press **Next step**, so you can talk as long as you like. **Real
 | 8 | **Unblock**, then **Test its access** | "It stays blocked until the administrator decides. Now it can connect again." The box says **Access works**. |
 | 9 | **With and without protection**, then **Save as PDF** | "The two runs side by side, and a report to keep." |
 | 10 | Optional, last: **Sneaky attack** (about 1 minute) | "This one stays under the fixed limit. Adaptive detection learned this machine's normal rate and notices the change." |
+| 11 | Optional: **3 machines** | "Each machine stays under the limit, so judged alone none of them would be caught. The system adds them up and blocks all three." Then **Unblock all**. |
+| 12 | Optional: **Password guessing** | "Only 6 requests a second, but every one is a wrong password. The system counts failed logins too." |
 
 Missed something? **Replay** shows the last attack again without running a new one.
 There is nothing to set up: visitors start by themselves, each attack uses the right detection method, and a block
@@ -47,15 +49,16 @@ controls. Flooding the public site would also hit a shared hosting company's ser
 seconds in a row following the block. The attacker can still be blocked at that point.
 
 **How does it know the requests are fake?** By rate. One machine sends far more than the policy allows, for several
-seconds in a row. It does not read the content or recognise a bot that browses slowly.
+seconds in a row. It also counts failed logins. It does not read the content or recognise a bot that browses slowly.
 
 **Can an attacker hide its software name?** Yes. The name is supporting detail for the administrator. The block is
 decided by the measured rate only.
 
 **What if the switch restarts while a machine is blocked?** The engine notices the missing rule and installs it again.
 
-**What about an attack from thousands of machines?** Out of scope. Detection is per source address, so each one
-would have to cross the limit. Detecting the combined load would be the next step.
+**What about an attack from many machines?** It adds up machines that each send more than a quarter of the limit, and
+blocks them when together they pass one and a half times the limit. We tested it with three machines. Thousands of
+machines that each look like a normal visitor would still get through.
 
 **Could it block a real visitor?** A short burst does not trigger it, because the rate must stay high. The administrator
 can unblock a machine with one click, and protected machines such as the server and the admin workstation are never blocked automatically.

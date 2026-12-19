@@ -7,7 +7,7 @@ document.body.dataset.ownTopbar = "1";
   const setText = (id, v, na) => { const n = $(id); n.textContent = v; n.classList.toggle("na", !!na); };
   const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-  const UNITS = { packets_per_second: "pkt/s", bits_per_second: "bit/s", http_requests_per_second: "req/s" };
+  const UNITS = { packets_per_second: "pkt/s", bits_per_second: "bit/s", http_requests_per_second: "req/s", failed_logins_per_second: "failed logins/s" };
   const fmtRate = (v, metric) => metric === "bits_per_second"
     ? `${fmtNum(v / 1e6, 2)} Mbit/s` : `${fmtNum(v, 0)} ${UNITS[metric] || ""}`.trim();
   const who = x => x.source_host ? `${x.source_host}` : x.source_ip;
@@ -109,6 +109,7 @@ document.body.dataset.ownTopbar = "1";
   function summary(e) {
     const what = e.observed_value !== null && e.threshold !== null
       ? `${fmtRate(e.observed_value, e.metric)} against a ${fmtRate(e.threshold, e.metric)} limit` : humanize(e.metric);
+    if (e.detection_method === "group_total") return `${what} (with other machines)`;
     return e.detection_method === "adaptive_baseline" ? `${what} (adaptive baseline)` : what;
   }
 

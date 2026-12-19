@@ -38,6 +38,8 @@
     <dt>Flood (DoS)</dt><dd>Sending so many requests that real visitors cannot get through.</dd>
     <dt>Fixed limit</dt><dd>The number in the policy, for example 50 requests per second.</dd>
     <dt>Adaptive</dt><dd>The system learns what is normal for each machine, so it can catch an attack that stays under the fixed limit.</dd>
+    <dt>3 machines</dt><dd>An attack shared by several machines, each under the limit. The system also adds up what suspicious machines send together.</dd>
+    <dt>Password guessing</dt><dd>One machine tries many wrong passwords. The system counts failed logins, not just requests.</dd>
     <dt>Incident</dt><dd>The record of one attack: what was measured, what was decided and what was done.</dd>
   </dl>
 </section>
@@ -51,9 +53,9 @@
 <section class="card">
   <h2>What it cannot do</h2>
   <ul>
-    <li>Stop an attack spread over thousands of machines. It judges each machine separately, so each one could stay under the limit.</li>
-    <li>Recognise a slow or clever attack, such as guessing passwords. It looks at how much a machine sends, not at what it sends.</li>
-    <li>Stop the very first requests. It needs about 4 seconds to be sure.</li>
+    <li>Catch an attack spread so thinly that each machine looks like an ordinary visitor. It finds groups only when each machine sends more than a quarter of the limit.</li>
+    <li>Read what is inside a request. It counts requests and failed logins, so very slow password guessing still gets through.</li>
+    <li>Stop the very first requests. It waits 3 seconds to be sure. That time is a setting in the policy.</li>
     <li>Tell people apart who share one address. Blocking the address blocks all of them.</li>
     <li>Protect the public Rydex website. It only controls traffic that passes through its own switches.</li>
   </ul>

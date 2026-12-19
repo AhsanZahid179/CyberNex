@@ -39,6 +39,15 @@ This split is for four people. With fewer, join parts 1 and 2, or 3 and 4.
 | 3 | The live demo | Runs `DEMO_SCRIPT.md`: the attack without protection, then the same attack with protection. |
 | 4 | Results and limits | "We ran 25 test runs. With a fixed limit the block was in place after 4.3 seconds on average. No innocent machine was ever blocked in those runs. It also has limits, and we know what they are." |
 
+## The two newer attacks
+
+* **3 machines.** Three machines send about 35 requests per second each. The limit is 50, so each one alone looks fine.
+  SENTRY-NG adds them up, sees they are over the group limit of 75, and blocks all three. The ordinary visitor stays free.
+* **Password guessing.** One machine sends 6 wrong passwords per second. That is far below 50 requests, but the website
+  counts failed logins and the limit for those is 2 per second.
+
+These two are not part of the 25 recorded runs below.
+
 ## Results to quote
 
 These are from 25 recorded runs, 5 of each kind, using a packet flood. They are on the Analytics page.
@@ -54,9 +63,10 @@ These are from 25 recorded runs, 5 of each kind, using a packet flood. They are 
 
 | Limitation | If they ask |
 |---|---|
-| An attack spread over many machines is not caught | "We judge each machine separately. The next step is to also watch the total load on the website." |
-| Only the amount of traffic is judged, not its content | "Password guessing or a slow attack would need a tool that reads the requests, such as a web application firewall." |
-| The first 3 to 4 seconds get through | "That wait is deliberate. Blocking at once would punish a real person who has a short burst." |
+| An attack spread very thinly over many machines is not caught | "We catch a group when each machine sends over a quarter of the limit and together they pass one and a half times the limit. If each one looks like a normal visitor, we miss it." |
+| Several very busy but honest machines could look like a group | "Yes. We keep the 3-second wait and leave protected machines alone, and the administrator can unblock with one click." |
+| Content is not read | "We count requests and failed logins. Very slow guessing, or an attack hidden in a normal request, needs a web application firewall." |
+| The first 3 to 4 seconds get through | "That wait is deliberate. Blocking at once would punish a real person who has a short burst. It is a setting in the policy, from 1 second up." |
 | Blocking is by address | "People sharing one address would all be blocked. A faked address could get the wrong machine blocked." |
 | Everything is virtual, on one laptop | "The switches are software, but they speak the same OpenFlow 1.3 as real ones. We have not tested on hardware." |
 | It does not protect the public Rydex site | "It can only block traffic that passes through switches it controls. We protect a copy inside the lab." |
@@ -67,7 +77,7 @@ These are from 25 recorded runs, 5 of each kind, using a packet flood. They are 
 
 ## What we would do next
 
-1. Watch the total load on the website, to catch an attack from many machines.
+1. Try group detection with many more machines. We tested it with three.
 2. Slow a suspicious machine down first, and block it only if it continues. The rate limit already exists.
 3. Add a second controller as a backup.
 4. Try it on a real OpenFlow switch.

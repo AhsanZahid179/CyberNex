@@ -6,14 +6,19 @@ from flask_login import current_user, login_required
 from sqlalchemy import select
 
 from backend.routes.api import _controller, _engine_status
-from backend.services import audit, demo_service, settings_service
+from backend.services import audit, demo_service, policy_service, settings_service
 from database.models import SecurityPolicy
 from network import network_config as net
+from network.demo_control import SCENARIOS as LAB_SCENARIOS
 
 bp = Blueprint("demo", __name__, url_prefix="/api/demo")
 
 # Detection method each attack is meant to show.
-SCENARIOS = {"flood": "fixed_threshold", "sneaky": "adaptive_baseline"}
+SCENARIOS = {"flood": "fixed_threshold", "sneaky": "adaptive_baseline", "group": "fixed_threshold",
+             "password": "fixed_threshold"}
+LOGIN_METRIC = "failed_logins_per_second"
+LOGIN_POLICY = {"name": "Rydex password guessing", "target": "web_server", "metric": LOGIN_METRIC, "threshold": 2,
+                "duration_seconds": 3, "response": "temporary_block", "block_duration_seconds": 30, "enabled": True}
 ATTACKER = next(h for h in net.HOSTS if h.role is net.HostRole.TESTER)
 SERVER = next(h for h in net.HOSTS if h.role is net.HostRole.SERVER)
 
@@ -33,10 +38,18 @@ def _body() -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def _web_policy(session):
+def _busy(session, host_ids) -> str | None:
+    for host_id in host_ids:
+        reason = demo_service.busy_reason(session, net.host_by_id(host_id).ip, host_id)
+        if reason:
+            return reason
+    return None
+
+
+def _web_policy(session, metric="http_requests_per_second"):
     return session.scalars(select(SecurityPolicy).where(
         SecurityPolicy.deleted_at.is_(None), SecurityPolicy.enabled.is_(True),
-        SecurityPolicy.target == SERVER.host_id, SecurityPolicy.metric == "http_requests_per_second")
+        SecurityPolicy.target == SERVER.host_id, SecurityPolicy.metric == metric)
         .order_by(SecurityPolicy.threshold)).first()
 
 
@@ -56,13 +69,17 @@ def _state(lab: dict | None, error: str | None = None) -> dict:
                        "seconds": policy.duration_seconds, "response": policy.response,
                        "block_seconds": policy.block_duration_seconds} if policy else None,
             "attacker": {"host": ATTACKER.host_id, "ip": ATTACKER.ip, "switch": ATTACKER.switch},
-            "busy": demo_service.busy_reason(s, ATTACKER.ip),
+            "busy": _busy(s, [x["host"] for r in ((lab or {}).get("runs") or [])[-1:] for x in r.get("sources") or []]
+                          or [ATTACKER.host_id]),
             "visitors_on": False, "visitor_points": [], "site_port": None, "now": None, "runs": [],
         }
         if lab is not None:
             out.update({k: lab.get(k) for k in ("visitors_on", "visitor_points", "site_port", "now")})
             for run in lab.get("runs") or []:
-                r = demo_service.report(run, demo_service.incident_for(s, run), lab["now"])
+                found = [demo_service.incident_for(s, run, x["ip"]) for x in run.get("sources") or []] \
+                    or [demo_service.incident_for(s, run)]
+                r = demo_service.report(run, found[0], lab["now"], tuple(found[1:]))
+                demo_service.add_sources(r, run, found)
                 r["points"] = run["points"]
                 out["runs"].append(r)
         return out
@@ -110,10 +127,15 @@ def start():
     except demo_service.DemoUnavailable as exc:
         return jsonify({"error": str(exc)}), 503
     with _db().session() as s:
-        reason = demo_service.busy_reason(s, ATTACKER.ip)
+        reason = _busy(s, LAB_SCENARIOS[scenario].get("hosts", (ATTACKER.host_id,)))
         if reason:
             return jsonify({"error": reason}), 409
-        if _web_policy(s) is None:
+        if scenario == "password":
+            if _web_policy(s, LOGIN_METRIC) is None:
+                made = policy_service.create_policy(s, dict(LOGIN_POLICY), current_user, origin="builder")
+                if not made.ok:
+                    return jsonify({"error": made.errors[0]["message"]}), 409
+        elif _web_policy(s) is None:
             return jsonify({"error": "Create the website policy first."}), 409
         _prepare(s, scenario)
         protection = not settings_service.get_setting(s, "safe_mode", True)
