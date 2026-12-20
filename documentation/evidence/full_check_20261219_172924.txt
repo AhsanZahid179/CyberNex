@@ -1,0 +1,31 @@
+CYBERNEX full check, started 19 December 2026, 17:29
+Version: 3968eb6, changed files: 0
+
+## Automated tests   (19 December 2026, 17:29)   exit code 0
+Ran 135 tests in 17.971s
+OK
+
+## Controller (gate 3)   (19 December 2026, 17:30)   exit code 0
+RESULT: 30 passed, 0 failed
+
+## Engine (gate 4)   (19 December 2026, 17:32)   exit code 0
+RESULT: 19 passed, 0 failed
+
+## Policies (gate 5)   (19 December 2026, 17:34)   exit code 0
+RESULT: 12 passed, 0 failed
+
+## Web app (gate 6)   (19 December 2026, 17:35)   exit code 0
+WEB RESULT: 52 passed, 0 failed
+
+## Live Demo and false addresses   (19 December 2026, 17:39)   exit code 0
+DEMO RESULT: 35 passed, 0 failed
+
+## Restarting parts during an attack   (19 December 2026, 17:40)   exit code 0
+[01:40:31] RESULT: 18/18 passed
+
+## Every page in a real browser   (19 December 2026, 17:46)   exit code 0
+UI RESULT: 13 passed, 0 problems
+UI RESULT: 13 passed, 0 problems
+UI RESULT: 16 passed, 0 problems
+
+Finished 19 December 2026, 17:46

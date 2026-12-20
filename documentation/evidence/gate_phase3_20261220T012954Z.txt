@@ -1,0 +1,65 @@
+controller: up (REST 127.0.0.1:8081, OpenFlow 127.0.0.1:6653)
+lab: up, both switches connected to the controller
+== status
+200 {"controller": "sentry-ng/os-ken", "openflow": "1.3", "started_at": 1797730194.5187016, "uptime_seconds": 7.4, "switches": [{"name": "s1", "dpid": "0000000000000001", "connected": true, "connected_at": 1797730196.1393788, "disconnected_at": null, "meter_features": {"max_meter": 200000, "band_types": 2, "capabilities": 15, "max_bands": 1}, "ports": 4, "flows": 0, "stats_age_seconds": 0.43}, {"name": "s2", "dpid": "0000000000000002", "connected": true, "connected_at": 1797730196.1395009, "disconnected_at": null, "meter_features": {"max_meter": 200000, "band_types": 2, "capabilities": 15, "ma
+
+PASS  both switches connected
+PASS  unauthenticated request rejected
+PASS  wrong token rejected
+PASS  API not reachable on non-loopback
+PASS  OpenFlow port bound to loopback only
+== pingall through controller (every host to every other)
+PASS  pingall 0 lost
+PASS  curl h1 -> srv HTTP 200
+== flows in table 1 (forwarding) on s1
+OFPST_FLOW reply (OF1.3) (xid=0x2):
+ cookie=0x0, duration=6.822s, table=0, n_packets=94, n_bytes=7392, priority=0 actions=goto_table:1
+ cookie=0x53e6000000000000, duration=0.927s, table=1, n_packets=0, n_bytes=0, idle_timeout=30, priority=10,arp,in_port=3,dl_src=00:00:00:00:00:02,dl_dst=00:00:00:00:00:01,arp_spa=10.0.0.2 actions=output:2
+ cookie=0x53e6000000000000, duration=0.902s, table=1, n_packets=0, n_bytes=0, idle_timeout=30, priority=10,arp,in_port=4,dl_src=00:00:00:00:00:66,dl_dst=00:00:00:00:00:01,arp_spa=10.0.0.66 actions=output:2
+ cookie=0x53e6000000000000, duration=0.873s, table=1, n_packets=0, n_bytes=0, idle_timeout=30, priority=10,arp,in_port=1,dl_src=00:00:00:00:00:03,dl_dst=00:00:00:00:00:01,arp_spa=10.0.0.3 actions=output:2
+ cookie=0x53e6000000000000, duration=0.845s, table=1, n_packets=0, n_bytes=0, idle_timeout=30, priority=10,arp,in_port=1,dl_src=00:00:00:00:00:04,dl_dst=00:00:00:00:00:01,arp_spa=10.0.0.4 actions=output:2
+ cookie=0x53e6000000000000, duration=0.815s, table=1, n_packets=0, n_bytes=0, idle_timeout=30, priority=10,arp,in_port=1,dl_src=00:00:00:00:00:10,dl_dst=00:00:00:00:00:01,arp_spa=10.0.0.10 actions=output:2
+ cookie=0x53e6000000000000, duration=0.745s, table=1, n_packets=0, n_bytes=0, idle_timeout=30, priority=10,arp,in_port=4,dl_src=00:00:00:00:00:66,dl_dst=00:00:00:00:00:02,arp_spa=10.0.0.66 actions=output:3
+PASS  flow stats received with per-source IPv4 flows
+PASS  meter support reported
+"meter_features": {"max_meter": 200000, "band_types": 2, "capabilities": 15, "max_bands": 1}
+== validation
+PASS  refuse protected source
+PASS  refuse outside lab
+PASS  refuse wrong ingress switch
+PASS  refuse unknown field
+== block tester (10.0.0.66) on s1
+PASS  tester -> srv works BEFORE the block (so the block test is meaningful)
+200 {"rule_id": 101, "cookie": "53e7000000000065", "kind": "block", "source_ip": "10.0.0.66", "dpid": "0000000000000001", "switch": "s1", "priority": 2000, "table": 0, "hard_timeout": 120, "kbps": null, "meter_id": null, "installed_at": 1797730206.417448, "verified": true, "state": "installed"}
+OFPST_FLOW reply (OF1.3) (xid=0x6):
+ cookie=0x53e7000000000065, duration=0.021s, table=0, n_packets=1, n_bytes=98, hard_timeout=120, send_flow_rem check_overlap priority=2000,ip,nw_src=10.0.0.66 actions=drop
+PASS  drop rule visible in dump-flows by cookie
+PASS  duplicate rule for same source refused (409)
+PASS  tester -> srv blocked
+PASS  tester -> srv HTTP blocked
+PASS  h3 -> srv still works
+PASS  h2 (same switch as tester) -> srv still works
+PASS  GET /rules shows the live rule
+== remove rule
+200 {"rule_id": 101, "cookie": "53e7000000000065", "removed": true, "verified_on": ["0000000000000001"]}
+PASS  rule gone from switch
+PASS  tester -> srv recovered
+PASS  forwarding flows untouched by the delete
+== rate limit tester to 1000 kbps (meter)
+200 {"rule_id": 102, "cookie": "53e7000000000066", "kind": "ratelimit", "source_ip": "10.0.0.66", "dpid": "0000000000000001", "switch": "s1", "priority": 1000, "table": 0, "hard_timeout": 120, "kbps": 1000, "meter_id": 1, "installed_at": 1797730213.875464, "verified": true, "state": "installed"}
+OFPST_METER_CONFIG reply (OF1.3) (xid=0x2):
+meter=1 kbps burst bands=
+type=drop rate=1000 burst_size=100
+  delivered ~1005 kbps with a 10 Mbit/s offered load
+PASS  meter limits delivered rate (< 1500 kbps)
+PASS  meter removed with the rule
+  after removal: ~9903 kbps
+PASS  rate recovers after removal (> 5000 kbps)
+== hard_timeout backstop (rule with 10 s timeout expires by itself)
+PASS  short rule installed
+PASS  short rule expired on the switch
+PASS  controller saw the removal (hard_timeout)
+
+RESULT: 30 passed, 0 failed
+lab: stopped
+controller: stopped

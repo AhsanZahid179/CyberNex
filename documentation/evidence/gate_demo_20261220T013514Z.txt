@@ -1,0 +1,62 @@
+Administrator 'gateadmin' created.
+controller: up (REST 127.0.0.1:8081, OpenFlow 127.0.0.1:6653)
+lab: up, both switches connected to the controller
+engine: up
+web: up on http://127.0.0.1:5000
+PASS  website policy created
+PASS  protection turned on
+PASS  visitors load the page fast before the attack (< 100 ms)
+== website preview does not slow the visitor
+  preview pictures took 9.4 s; visitor page load up to 67.8 ms
+PASS  visitor page load stays under 100 ms while the preview loads
+== flood
+PASS  flood: attack starts
+  blocked after 3.7 s by fixed_threshold; peak 110/s
+PASS  flood: drop rule on the switch for every attacker
+PASS  flood: attacker cannot open the website
+PASS  flood: client_2 can open the website
+PASS  flood: website recovered for the visitor
+PASS  flood: access works after unblocking
+PASS  flood: not blocked again
+== group
+PASS  group: attack starts
+  blocked after 3.1 s by group_total; peak 107/s
+PASS  group: drop rule on the switch for every attacker
+PASS  group: attacker cannot open the website
+PASS  group: client_2 can open the website
+PASS  group: website recovered for the visitor
+PASS  group: access works after unblocking
+PASS  group: not blocked again
+== password
+PASS  password: attack starts
+  blocked after 3.5 s by fixed_threshold; peak 6/s
+PASS  password: drop rule on the switch for every attacker
+PASS  password: attacker cannot open the website
+PASS  password: client_2 can open the website
+PASS  password: website recovered for the visitor
+PASS  password: access works after unblocking
+PASS  password: not blocked again
+== attacker who pauses (1 s on, 2 s off)
+PASS  pausing attacker is blocked
+  method: repeated_bursts
+== blocked attacker changes its address
+PASS  still blocked before the change
+PASS  with an unused address (10.0.0.77) it cannot reach the website
+PASS    the real admin_ws and client_2 still can
+PASS  with the administrator's address (10.0.0.1) it cannot reach the website
+PASS    the real admin_ws and client_2 still can
+PASS  with client_2's address (10.0.0.2) it cannot reach the website
+PASS    the real admin_ws and client_2 still can
+ cookie=0x0, duration=5.158s, table=1, n_packets=0, n_bytes=0, hard_timeout=10, priority=5,arp,in_port=4,dl_src=00:00:00:00:00:66,arp_spa=10.0.0.2 actions=drop
+ cookie=0x0, duration=4.280s, table=1, n_packets=4, n_bytes=344, hard_timeout=10, priority=5,ip,in_port=4,dl_src=00:00:00:00:00:66,nw_src=10.0.0.2 actions=drop
+PASS  with its own address, unblocked, it can again
+PASS  admin_ws was never blocked
+  alert to block by method: {'failed_logins': 2.0, 'fixed_threshold': 2.0, 'group_total': 2.0, 'repeated_bursts': 15.0}
+DEMO RESULT: 35 passed, 0 failed
+
+== log scan
+RESULT: exit 0
+web: stopped
+engine: stopped
+lab: stopped
+controller: stopped

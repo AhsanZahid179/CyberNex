@@ -1,5 +1,5 @@
 #!/bin/bash
-# Every full system test, one after the other, with the normal project setup (about 30 minutes).
+# Every full system test, one after the other, with the normal project setup (about 17 minutes).
 #   sudo bash scripts/full_check.sh
 # Each test uses its own database, so your accounts, policies and incidents are not touched.
 # CYBERNEX is stopped first and started again at the end.

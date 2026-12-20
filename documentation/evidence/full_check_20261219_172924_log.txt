@@ -1,0 +1,410 @@
+.............................................................................../usr/lib/python3.10/unittest/case.py:549: ResourceWarning: unclosed <socket.socket fd=6, family=AddressFamily.AF_INET, type=SocketKind.SOCK_STREAM, proto=6, laddr=('127.0.0.1', 59232)>
+  method()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+....mitigation for 10.0.0.66 failed: controller returned HTTP 502: boom (retry in 15.0s)
+....held block 1 was missing on its switch: restored
+....mitigation 1 no longer on switch (missing_on_switch)
+orphan managed rule 53e70000000003e7 on 0000000000000002: removal ok
+............................................
+----------------------------------------------------------------------
+Ran 135 tests in 17.971s
+
+OK
+Not cleared: 1 active block(s), 0 open incident(s). Unblock first, then wait 10 seconds.
+Backup: /tmp/tmp2isyforx/backups/sentry_20261219_172953.db
+Deleted: 0 flow_rules, 1 mitigation_actions, 1 security_incidents
+controller: up (REST 127.0.0.1:8081, OpenFlow 127.0.0.1:6653)
+lab: up, both switches connected to the controller
+== status
+200 {"controller": "sentry-ng/os-ken", "openflow": "1.3", "started_at": 1797730194.5187016, "uptime_seconds": 7.4, "switches": [{"name": "s1", "dpid": "0000000000000001", "connected": true, "connected_at": 1797730196.1393788, "disconnected_at": null, "meter_features": {"max_meter": 200000, "band_types": 2, "capabilities": 15, "max_bands": 1}, "ports": 4, "flows": 0, "stats_age_seconds": 0.43}, {"name": "s2", "dpid": "0000000000000002", "connected": true, "connected_at": 1797730196.1395009, "disconnected_at": null, "meter_features": {"max_meter": 200000, "band_types": 2, "capabilities": 15, "ma
+
+PASS  both switches connected
+PASS  unauthenticated request rejected
+PASS  wrong token rejected
+PASS  API not reachable on non-loopback
+PASS  OpenFlow port bound to loopback only
+== pingall through controller (every host to every other)
+PASS  pingall 0 lost
+PASS  curl h1 -> srv HTTP 200
+== flows in table 1 (forwarding) on s1
+OFPST_FLOW reply (OF1.3) (xid=0x2):
+ cookie=0x0, duration=6.822s, table=0, n_packets=94, n_bytes=7392, priority=0 actions=goto_table:1
+ cookie=0x53e6000000000000, duration=0.927s, table=1, n_packets=0, n_bytes=0, idle_timeout=30, priority=10,arp,in_port=3,dl_src=00:00:00:00:00:02,dl_dst=00:00:00:00:00:01,arp_spa=10.0.0.2 actions=output:2
+ cookie=0x53e6000000000000, duration=0.902s, table=1, n_packets=0, n_bytes=0, idle_timeout=30, priority=10,arp,in_port=4,dl_src=00:00:00:00:00:66,dl_dst=00:00:00:00:00:01,arp_spa=10.0.0.66 actions=output:2
+ cookie=0x53e6000000000000, duration=0.873s, table=1, n_packets=0, n_bytes=0, idle_timeout=30, priority=10,arp,in_port=1,dl_src=00:00:00:00:00:03,dl_dst=00:00:00:00:00:01,arp_spa=10.0.0.3 actions=output:2
+ cookie=0x53e6000000000000, duration=0.845s, table=1, n_packets=0, n_bytes=0, idle_timeout=30, priority=10,arp,in_port=1,dl_src=00:00:00:00:00:04,dl_dst=00:00:00:00:00:01,arp_spa=10.0.0.4 actions=output:2
+ cookie=0x53e6000000000000, duration=0.815s, table=1, n_packets=0, n_bytes=0, idle_timeout=30, priority=10,arp,in_port=1,dl_src=00:00:00:00:00:10,dl_dst=00:00:00:00:00:01,arp_spa=10.0.0.10 actions=output:2
+ cookie=0x53e6000000000000, duration=0.745s, table=1, n_packets=0, n_bytes=0, idle_timeout=30, priority=10,arp,in_port=4,dl_src=00:00:00:00:00:66,dl_dst=00:00:00:00:00:02,arp_spa=10.0.0.66 actions=output:3
+PASS  flow stats received with per-source IPv4 flows
+PASS  meter support reported
+"meter_features": {"max_meter": 200000, "band_types": 2, "capabilities": 15, "max_bands": 1}
+== validation
+PASS  refuse protected source
+PASS  refuse outside lab
+PASS  refuse wrong ingress switch
+PASS  refuse unknown field
+== block tester (10.0.0.66) on s1
+PASS  tester -> srv works BEFORE the block (so the block test is meaningful)
+200 {"rule_id": 101, "cookie": "53e7000000000065", "kind": "block", "source_ip": "10.0.0.66", "dpid": "0000000000000001", "switch": "s1", "priority": 2000, "table": 0, "hard_timeout": 120, "kbps": null, "meter_id": null, "installed_at": 1797730206.417448, "verified": true, "state": "installed"}
+OFPST_FLOW reply (OF1.3) (xid=0x6):
+ cookie=0x53e7000000000065, duration=0.021s, table=0, n_packets=1, n_bytes=98, hard_timeout=120, send_flow_rem check_overlap priority=2000,ip,nw_src=10.0.0.66 actions=drop
+PASS  drop rule visible in dump-flows by cookie
+PASS  duplicate rule for same source refused (409)
+PASS  tester -> srv blocked
+PASS  tester -> srv HTTP blocked
+PASS  h3 -> srv still works
+PASS  h2 (same switch as tester) -> srv still works
+PASS  GET /rules shows the live rule
+== remove rule
+200 {"rule_id": 101, "cookie": "53e7000000000065", "removed": true, "verified_on": ["0000000000000001"]}
+PASS  rule gone from switch
+PASS  tester -> srv recovered
+PASS  forwarding flows untouched by the delete
+== rate limit tester to 1000 kbps (meter)
+200 {"rule_id": 102, "cookie": "53e7000000000066", "kind": "ratelimit", "source_ip": "10.0.0.66", "dpid": "0000000000000001", "switch": "s1", "priority": 1000, "table": 0, "hard_timeout": 120, "kbps": 1000, "meter_id": 1, "installed_at": 1797730213.875464, "verified": true, "state": "installed"}
+OFPST_METER_CONFIG reply (OF1.3) (xid=0x2):
+meter=1 kbps burst bands=
+type=drop rate=1000 burst_size=100
+  delivered ~1005 kbps with a 10 Mbit/s offered load
+PASS  meter limits delivered rate (< 1500 kbps)
+PASS  meter removed with the rule
+  after removal: ~9903 kbps
+PASS  rate recovers after removal (> 5000 kbps)
+== hard_timeout backstop (rule with 10 s timeout expires by itself)
+PASS  short rule installed
+PASS  short rule expired on the switch
+PASS  controller saw the removal (hard_timeout)
+
+RESULT: 30 passed, 0 failed
+lab: stopped
+controller: stopped
+controller: up (REST 127.0.0.1:8081, OpenFlow 127.0.0.1:6653)
+lab: up, both switches connected to the controller
+PASS  policy stored
+== A. safe mode ON (default): detect only
+engine: up
+{"sent": 23998, "errors": 0, "skipped": 0, "seconds": 8.0, "rate": 2999.6, "mode": "udp", "dst": "10.0.0.10", "target_rate": 3000.0}
+PASS  incident raised while in safe mode
+PASS  incident suppressed by safe_mode guard
+PASS  no rule installed in safe mode
+PASS  tester still reaches srv in safe mode
+== B. enforcement ON: flood from tester while client_3 browses
+safe_mode = off
+  rule on s1 after 2.2 s (flood start -> verified drop rule visible)
+PASS  drop rule for 10.0.0.66 installed on s1
+PASS  rule carries a CYBERNEX cookie
+PASS  no rule for the legitimate client
+PASS  tester -> srv blocked while mitigated
+PASS  client_3 -> srv still served while tester blocked
+PASS  client_2 (same switch as tester) unaffected
+PASS  mitigation recorded as installed
+  flood: {"sent": 44998, "errors": 0, "skipped": 0, "seconds": 15.0, "rate": 2999.8, "mode": "udp", "dst": "10.0.0.10", "target_rate": 3000.0}
+== C. expiry and recovery
+  rule removed 21.2 s after install (policy: 20 s)
+PASS  rule removed after the restriction period
+PASS  mitigation released with reason expired
+PASS  tester reaches srv again
+PASS  incident recovered (closed after sustained normal traffic)
+  legitimate client: {"sent": 349, "errors": 0, "skipped": 0, "seconds": 70.0, "rate": 5.0, "latency_ms": {"mean": 1.43, "p50": 1.39, "p95": 2.17, "max": 22.48, "n": 349}, "mode": "http", "dst": "10.0.0.10", "target_rate": 5.0}
+PASS  legitimate client had no failed requests
+== D. protected source is never blocked
+PASS  no rule for admin workstation
+PASS  incident for admin_ws suppressed (protected_source)
+
+{"id": 3, "src": "10.0.0.1", "level": "critical", "status": "suppressed", "decision": "suppressed", "guard": "protected_source", "observed": 3002.7328672418607, "opened": "2026-12-20 01:32:24.338162", "closed": "None", "explanation": "Source 10.0.0.1 stayed above the threshold for 7.0s (required 3s); latest rate 2861.4 (threshold 1000). Policy 'Protect web server (pps)' was triggered. Automatic temporary_block NOT applied: 10.0.0.1 is a protected infrastructure/admin address.", "recovery": null}
+{"id": 2, "src": "10.0.0.66", "level": "critical", "status": "recovered", "decision": "enforce", "guard": null, "observed": 3003.6840004087753, "opened": "2026-12-20 01:31:16.309940", "closed": "2026-12-20 01:31:42.344682", "explanation": "Source 10.0.0.66 keeps sending bursts: over the threshold for 6.0s in total during the last 18s (allowed: less than 6s); latest rate 2172.0 (threshold 1000). Policy 'Protect web server (pps)' was triggered. The source will be temporarily blocked for 20 seconds on switch s1. Rule installed and verified on the switch.", "recovery": "Restriction on 10.0.0.66 lifted after expiry; re-evaluating traffic. Traffic from 10.0.0.66 back within limits for 5 consecutive cycles."}
+{"id": 1, "src": "10.0.0.66", "level": "critical", "status": "closed", "decision": "suppressed", "guard": "safe_mode", "observed": 3478.850253042811, "opened": "2026-12-20 01:30:56.317145", "closed": "2026-12-20 01:31:08.307589", "explanation": "Source 10.0.0.66 stayed above the threshold for 8.0s (required 3s); latest rate 2243.9 (threshold 1000). Policy 'Protect web server (pps)' was triggered. Automatic temporary_block NOT applied: safe mode is enabled (monitoring continues, enforcement is off).", "recovery": "Traffic from 10.0.0.66 back within limits for 5 consecutive cycles."}
+{"id": 1, "incident": 2, "kind": "temporary_block", "src": "10.0.0.66", "status": "released", "duration": 20, "requested": "2026-12-20 01:31:16.315244", "installed": "2026-12-20 01:31:16.324518", "released": "2026-12-20 01:31:37.327196", "reason": "expired", "error": null}
+engine: {"heartbeat": "2026-12-20T01:32:33.338125Z", "version": "1.0", "cycle": 105, "controller_connected": true, "stats_fresh": true, "server_metrics": true, "observations": 2, "active_mitigations": 0, "detection_mode": "fixed_threshold", "safe_mode": false, "errors": []}
+RESULT: 19 passed, 0 failed
+engine: stopped
+lab: stopped
+controller: stopped
+controller: up (REST 127.0.0.1:8081, OpenFlow 127.0.0.1:6653)
+lab: up, both switches connected to the controller
+== intents
+  "Protect the university web server. If any host sends more than 50 HTTP requests per second for 3 seconds, block it for 25 seconds."
+{"policy": {"name": "web_server HTTP flood guard", "target": "web_server", "metric": "http_requests_per_second", "threshold": 50, "duration_seconds": 3, "response": "temporary_block", "block_duration_seconds": 25, "rate_limit_kbps": null, "warning_ratio": 0.8, "enabled": true, "id": 1, "origin": "intent", "intent_text": "Protect the university web server. If any host sends more than 50 HTTP requests per second for 3 seconds, block it for 25 seconds.", "version": 1, "created_at": "2026-12-20T01:32:47.223249+00:00", "updated_at": "2026-12-20T01:32:47.223256+00:00"}, "errors": [], "assumptions": []}
+  "Protect the web server: if a host sends more than 2000 packets per second for 3 seconds, rate-limit it to 500 kbps for 25 seconds."
+{"policy": {"name": "web_server packet rate guard", "target": "web_server", "metric": "packets_per_second", "threshold": 2000, "duration_seconds": 3, "response": "rate_limit", "block_duration_seconds": 25, "rate_limit_kbps": 500, "warning_ratio": 0.8, "enabled": true, "id": 2, "origin": "intent", "intent_text": "Protect the web server: if a host sends more than 2000 packets per second for 3 seconds, rate-limit it to 500 kbps for 25 seconds.", "version": 1, "created_at": "2026-12-20T01:32:47.632905+00:00", "updated_at": "2026-12-20T01:32:47.632909+00:00"}, "errors": [], "assumptions": []}
+PASS  two intent policies stored
+PASS  ambiguous intent rejected (no threshold)
+PASS  conflicting intent rejected (same target+metric)
+PASS  protected target cannot be the restricted source
+engine: up
+== HTTP flood from tester (server-reported metric)
+PASS  HTTP flood triggers a block of 10.0.0.66 on s1
+PASS  incident metric is http_requests_per_second
+PASS  the packet-rate policy did not fire for the HTTP flood (no meter)
+  http flood: {"sent": 528, "errors": 13, "skipped": 306, "seconds": 30.26, "rate": 17.4, "latency_ms": {"mean": 8.21, "p50": 8.19, "p95": 8.77, "max": 28.83, "n": 515}, "mode": "http", "dst": "10.0.0.10", "target_rate": 200.0}
+  legit:      {"sent": 224, "errors": 0, "skipped": 0, "seconds": 45.0, "rate": 5.0, "latency_ms": {"mean": 1.45, "p50": 1.58, "p95": 2.13, "max": 18.82, "n": 224}, "mode": "http", "dst": "10.0.0.10", "target_rate": 5.0}
+PASS  legitimate client unaffected during HTTP flood
+== UDP flood from client_4 (switch-measured metric -> rate limit on s2)
+PASS  meter rule for 10.0.0.4 installed on s2
+  OFPST_METER_CONFIG reply (OF1.3) (xid=0x2):
+  meter=1 kbps burst bands=
+  type=drop rate=500 burst_size=50
+  delivered to srv (s2 port 4 tx): ~501 kbps (offered ~9600 kbps, limit 500)
+PASS  meter holds client_4 near 500 kbps (< 750)
+PASS  client_4 is limited, not blocked (still reaches srv)
+PASS  rate limit expires and the meter is removed
+
+{"id": 2, "src": "10.0.0.4", "level": "critical", "status": "open", "decision": "enforce", "guard": null, "observed": 3400.525913489826, "opened": "2026-12-20 01:33:42.247848", "closed": "None", "explanation": "Source 10.0.0.4 stayed above the threshold for 3.0s (required 3s); latest rate 2994.6 (threshold 2000). Policy 'web_server packet rate guard' was triggered. The source will be rate-limited to 500 kbps for 25 seconds on switch s2. Rule installed and verified on the switch.", "recovery": "Restriction on 10.0.0.4 lifted after expiry; re-evaluating traffic."}
+{"id": 1, "src": "10.0.0.66", "level": "critical", "status": "recovered", "decision": "enforce", "guard": null, "observed": 122.53691128426526, "opened": "2026-12-20 01:32:56.225474", "closed": "2026-12-20 01:33:30.237025", "explanation": "Source 10.0.0.66 stayed above the threshold for 4.0s (required 3s); latest rate 122.5 (threshold 50). Policy 'web_server HTTP flood guard' was triggered. The source will be temporarily blocked for 25 seconds on switch s1. Rule installed and verified on the switch.", "recovery": "Restriction on 10.0.0.66 lifted after expiry; re-evaluating traffic. Traffic from 10.0.0.66 back within limits for 5 consecutive cycles."}
+{"id": 2, "incident": 2, "kind": "rate_limit", "src": "10.0.0.4", "status": "released", "duration": 25, "requested": "2026-12-20 01:33:44.249802", "installed": "2026-12-20 01:33:44.258740", "released": "2026-12-20 01:34:10.257811", "reason": "expired", "error": null}
+{"id": 1, "incident": 1, "kind": "temporary_block", "src": "10.0.0.66", "status": "released", "duration": 25, "requested": "2026-12-20 01:32:59.227220", "installed": "2026-12-20 01:32:59.238437", "released": "2026-12-20 01:33:25.253603", "reason": "expired", "error": null}
+RESULT: 12 passed, 0 failed
+engine: stopped
+lab: stopped
+controller: stopped
+Administrator 'gateadmin' created.
+controller: up (REST 127.0.0.1:8081, OpenFlow 127.0.0.1:6653)
+lab: up, both switches connected to the controller
+engine: up
+web: up on http://127.0.0.1:5000
+== HTTP security
+PASS  login page served by waitress (200)
+PASS  CSP: default-src 'self', no unsafe-inline scripts
+PASS  X-Frame-Options DENY / frame-ancestors none
+PASS  X-Content-Type-Options nosniff
+PASS  server header reveals no version
+PASS  API without session -> 401 JSON
+PASS  page without session -> redirect to /login
+PASS  login without CSRF token refused (400)
+PASS  wrong password refused (401)
+PASS  correct login -> redirect to dashboard
+PASS  session cookie HttpOnly + SameSite
+== pages and assets
+PASS  page /demo renders
+PASS  page /dashboard renders
+PASS  page /topology renders
+PASS  page /policies renders
+PASS  page /incidents renders
+PASS  page /mitigations renders
+PASS  page /analytics renders
+PASS  page /audit renders
+PASS  page /guide renders
+PASS  asset /static/css/sentry.css
+PASS  asset /static/js/common.js
+PASS  asset /static/js/chart.js
+PASS  asset /static/js/dashboard.js
+== live data
+PASS  overview: controller connected, 2 switches
+PASS  overview: engine heartbeat running
+PASS  overview: safe mode on by default
+PASS  topology: live switches from controller
+== traffic chart values are per-second averages (UDP 1000 pkt/s from client_3)
+PASS  per-source series for client_3 peaks near 1000 pkt/s (700-1400)
+PASS  aggregate series present
+== manual mitigation through the web API
+PASS  POST without CSRF header refused (400)
+PASS  refused: 10.0.0.10 (unconfirmed)
+PASS  refused: 8.8.8.8 (unconfirmed)
+PASS  refused: 10.0.0.66 (unconfirmed)
+PASS  refused: protected/non-lab 10.0.0.10
+PASS  refused: protected/non-lab 8.8.8.8
+PASS  manual rate limit installed (201) and verified
+PASS  meter rule for 10.0.0.66 present on s1
+PASS  switch meter configured at 300 kbps
+PASS  tester still reaches the server (limited, not blocked)
+PASS  manual release (200, released)
+PASS  meter rule removed from s1
+PASS  second release -> 409
+PASS  manual 15 s block of client_4 installed on s2
+PASS  client_4 cannot reach the server while blocked
+PASS  client_3 unaffected
+PASS  switch removes the block itself at hard_timeout (~15 s)
+PASS  client_4 reaches the server again
+PASS  engine reconciliation records the switch removal
+== audit and logout
+PASS  audit: manual install + release recorded with admin actor
+PASS  logout
+PASS  session invalid after logout (401)
+WEB RESULT: 52 passed, 0 failed
+
+== log scan
+RESULT: exit 0
+web: stopped
+engine: stopped
+lab: stopped
+controller: stopped
+Administrator 'gateadmin' created.
+controller: up (REST 127.0.0.1:8081, OpenFlow 127.0.0.1:6653)
+lab: up, both switches connected to the controller
+engine: up
+web: up on http://127.0.0.1:5000
+PASS  website policy created
+PASS  protection turned on
+PASS  visitors load the page fast before the attack (< 100 ms)
+== website preview does not slow the visitor
+  preview pictures took 9.4 s; visitor page load up to 67.8 ms
+PASS  visitor page load stays under 100 ms while the preview loads
+== flood
+PASS  flood: attack starts
+  blocked after 3.7 s by fixed_threshold; peak 110/s
+PASS  flood: drop rule on the switch for every attacker
+PASS  flood: attacker cannot open the website
+PASS  flood: client_2 can open the website
+PASS  flood: website recovered for the visitor
+PASS  flood: access works after unblocking
+PASS  flood: not blocked again
+== group
+PASS  group: attack starts
+  blocked after 3.1 s by group_total; peak 107/s
+PASS  group: drop rule on the switch for every attacker
+PASS  group: attacker cannot open the website
+PASS  group: client_2 can open the website
+PASS  group: website recovered for the visitor
+PASS  group: access works after unblocking
+PASS  group: not blocked again
+== password
+PASS  password: attack starts
+  blocked after 3.5 s by fixed_threshold; peak 6/s
+PASS  password: drop rule on the switch for every attacker
+PASS  password: attacker cannot open the website
+PASS  password: client_2 can open the website
+PASS  password: website recovered for the visitor
+PASS  password: access works after unblocking
+PASS  password: not blocked again
+== attacker who pauses (1 s on, 2 s off)
+PASS  pausing attacker is blocked
+  method: repeated_bursts
+== blocked attacker changes its address
+PASS  still blocked before the change
+PASS  with an unused address (10.0.0.77) it cannot reach the website
+PASS    the real admin_ws and client_2 still can
+PASS  with the administrator's address (10.0.0.1) it cannot reach the website
+PASS    the real admin_ws and client_2 still can
+PASS  with client_2's address (10.0.0.2) it cannot reach the website
+PASS    the real admin_ws and client_2 still can
+ cookie=0x0, duration=5.158s, table=1, n_packets=0, n_bytes=0, hard_timeout=10, priority=5,arp,in_port=4,dl_src=00:00:00:00:00:66,arp_spa=10.0.0.2 actions=drop
+ cookie=0x0, duration=4.280s, table=1, n_packets=4, n_bytes=344, hard_timeout=10, priority=5,ip,in_port=4,dl_src=00:00:00:00:00:66,nw_src=10.0.0.2 actions=drop
+PASS  with its own address, unblocked, it can again
+PASS  admin_ws was never blocked
+  alert to block by method: {'failed_logins': 2.0, 'fixed_threshold': 2.0, 'group_total': 2.0, 'repeated_bursts': 15.0}
+DEMO RESULT: 35 passed, 0 failed
+
+== log scan
+RESULT: exit 0
+web: stopped
+engine: stopped
+lab: stopped
+controller: stopped
+[01:39:05] controller: up (REST 127.0.0.1:8081, OpenFlow 127.0.0.1:6653)
+[01:39:12] lab: up, both switches connected to the controller
+[01:39:14] engine: up
+[01:39:17] PASS  baseline: client_2 reaches web server  
+[01:39:17] --- 1. controller restart during an active block
+[01:39:21] PASS  attack blocked before restart  mitigation 1
+[01:39:25] PASS  controller down: block still on switch (fail-secure)  
+[01:39:26] PASS  controller down: legit forwarding continues  
+[01:39:28] PASS  controller down: tester still blocked  
+[01:39:32] PASS  controller back: switches reconnected  [{"name": "s1", "dpid": "0000000000000001", "connected": true, "connected_at": 1797730772.4576898, "disconnected_at": null, "meter_features": {"max_meter": 200000, "band_types": 2, "capabilities": 15,
+[01:39:44] PASS  controller back: mitigation still tracked and on switch  mitigations=[{'id': 1, 'status': 'installed', 'release_reason': None, 'installed_at': '2026-12-20 01:39:21.433097', 'released_at': None}]
+[01:39:45] PASS  controller back: legit forwarding  
+[01:39:45] --- 2. engine restart during an active block
+[01:39:45] PASS  block active before engine restart  [{'id': 1, 'status': 'installed', 'release_reason': None, 'installed_at': '2026-12-20 01:39:21.433097', 'released_at': None}]
+[01:39:51] PASS  engine down: block still enforced on switch  
+[01:39:58] PASS  engine back: same mitigation still active  [{'id': 1, 'status': 'installed', 'release_reason': None, 'installed_at': '2026-12-20 01:39:21.433097', 'released_at': None}]
+[01:40:07] PASS  engine back: mitigation expired and removed on schedule  [{'id': 1, 'status': 'released', 'release_reason': 'expired', 'installed_at': '2026-12-20 01:39:21.433097', 'released_at': '2026-12-20 01:40:06.711308'}]
+[01:40:08] PASS  after expiry: tester reachable again  
+[01:40:08] --- 3. switch (lab) restart during an active block
+[01:40:12] PASS  block active before lab restart  
+[01:40:17] lab: up, both switches connected to the controller
+[01:40:20] PASS  lab back: block gone with the switch state  
+[01:40:20] PASS  lab back: legit forwarding restored  
+[01:40:21] PASS  engine recorded the lost rule  [{'id': 2, 'status': 'released', 'release_reason': 'switch_deleted', 'installed_at': '2026-12-20 01:40:11.713935', 'released_at': '2026-12-20 01:40:21.721148'}]
+[01:40:26] PASS  continuing attack detected and blocked again after lab restart  [{'id': 3, 'status': 'installed', 'release_reason': None, 'installed_at': '2026-12-20 01:40:25.718598', 'released_at': None}]
+[01:40:31] RESULT: 18/18 passed
+Administrator 'uiadmin' created.
+controller: up (REST 127.0.0.1:8081, OpenFlow 127.0.0.1:6653)
+lab: up, both switches connected to the controller
+engine: up
+web: up on http://127.0.0.1:5000
+== background traffic + attacks
+== UI with an active block and rate limit
+PASS  ui demo
+PASS  ui dashboard
+PASS  ui topology
+PASS  ui policies
+PASS  ui incidents
+PASS  ui mitigations
+PASS  ui analytics
+PASS  ui audit
+PASS  ui guide
+PASS  ui incident decision trail (5 steps)
+PASS  ui chart table stays open across refreshes (17 rows, button 'Hide table')
+PASS  ui traffic view switch (Packets / HTTP)
+PASS  ui dashboard event details
+UI RESULT: 13 passed, 0 problems
+== UI with the controller offline
+controller: stopped
+PASS  ui demo
+PASS  ui dashboard
+PASS  ui topology
+PASS  ui policies
+PASS  ui incidents
+PASS  ui mitigations
+PASS  ui analytics
+PASS  ui audit
+PASS  ui guide
+PASS  ui incident decision trail (5 steps)
+PASS  ui chart table stays open across refreshes (19 rows, button 'Hide table')
+PASS  ui traffic view switch (Packets / HTTP)
+PASS  ui dashboard event details
+UI RESULT: 13 passed, 0 problems
+== inactivity sign-out (web app restarted with a 1 minute idle timeout)
+web: stopped
+web: up on http://127.0.0.1:5000
+PASS  ui demo
+PASS  ui dashboard
+PASS  ui topology
+PASS  ui policies
+PASS  ui incidents
+PASS  ui mitigations
+PASS  ui analytics
+PASS  ui audit
+PASS  ui guide
+PASS  ui incident decision trail (5 steps)
+PASS  ui chart table stays open across refreshes (19 rows, button 'Hide table')
+PASS  ui traffic view switch (Packets / HTTP)
+PASS  ui dashboard event details
+PASS  ui idle warning shown, 'Stay signed in' keeps the session
+PASS  ui signed out after inactivity ('You were signed out after a period of inactivity. Please sign in again.')
+PASS  ui session really ended (API 401)
+UI RESULT: 16 passed, 0 problems
+analytics.png
+audit.png
+dashboard-event.png
+dashboard-table.png
+dashboard.png
+demo.png
+guide.png
+idle-idle-signed-out.png
+idle-idle-warning.png
+incident-detail.png
+incidents.png
+login.png
+mitigations.png
+offline-analytics.png
+offline-audit.png
+offline-dashboard-event.png
+offline-dashboard-table.png
+offline-dashboard.png
+offline-demo.png
+offline-guide.png
+offline-incident-detail.png
+offline-incidents.png
+offline-login.png
+offline-mitigations.png
+offline-policies.png
+offline-threats.png
+offline-topology.png
+policies.png
+threats.png
+topology.png
+RESULT: exit 0
+web: stopped
+engine: stopped
+lab: stopped
+controller: not running
