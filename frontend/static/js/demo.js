@@ -140,14 +140,23 @@
   }
 
   /* ---------- headline and the five steps ---------- */
-  function headline({ r, now }) {
+  const SLOW_MS = 100;
+  /* What the visitor measured in the last seconds: {ms, slow}. */
+  function pageNow(v) {
+    const recent = (play && v.r ? v.r.visits : state.visitor_points).filter(p => p.t > v.now - 4 && p.t <= v.now + 0.5);
+    const good = recent.filter(p => p.ms !== null), t = good.length ? good[good.length - 1].ms : null;
+    return { ms: t, seen: recent.length > 0, failed: recent.some(p => p.failed), slow: recent.length > 0 && (t === null || t > SLOW_MS || recent.some(p => p.failed)) };
+  }
+  function headline(v) {
+    const { r, now } = v, page = pageNow(v);
+    const slowText = page.ms === null ? "Rydex is not loading right now" : `Rydex is loading slowly right now (${ms(page.ms)})`;
     if (!state.lab) return ["The lab is not running", ""];
     if (!r) return ["Ready. Start an attack to see the defence work.", ""];
     const name = who(r), it = is(r);
     if (!r.started_at) return ["Measuring normal visits before the attack", ""];
     if (now < r.attack_at) return [`${name} ${it} behaving normally, for now`, ""];
-    if (r.released_at) return [`${name} ${it} unblocked and Rydex is working normally`, "good"];
-    if (r.recovered_at) return [`Attack stopped in ${secs(r.blocked_at - r.attack_at)}. Rydex is back to normal.`, "good"];
+    if (r.released_at) return page.slow ? [`${name} ${it} unblocked. ${slowText}`, "warn"] : [`${name} ${it} unblocked and Rydex is working normally`, "good"];
+    if (r.recovered_at) return page.slow ? [`Attack stopped in ${secs(r.blocked_at - r.attack_at)}. ${slowText}`, "warn"] : [`Attack stopped in ${secs(r.blocked_at - r.attack_at)}. Rydex is back to normal.`, "good"];
     if (r.blocked_at) return [`${name} ${it} ${r.kind === "rate_limit" ? "slowed down" : "blocked"} ${group(r) ? "at their own switches" : `at switch ${r.switch}`}`, "good"];
     if (r.decided_at) return [`Decision: ${r.kind === "rate_limit" ? "slow down" : "block"} ${name}`, "warn"];
     if (r.ended_at) return r.protection ? ["The attack ended before a block was needed", ""]
@@ -171,7 +180,7 @@
         : `${fmtNum(r.observed, 0)} ${guessing(r) ? "failed logins" : "requests"}/s measured. The limit is ${fmtNum(r.limit, 0)}.`)
         : over ? "The limit was not crossed." : "Counting requests from every machine." });
     out.push({ t: "Decided", at: since(r.decided_at), cls: r.decided_at ? "warn" : r.detected_at && (off || over) ? "miss" : r.detected_at ? "now" : "",
-      d: r.decided_at ? `Over the limit long enough: ${r.kind === "rate_limit" ? "slow down" : "block"} ${name}.`
+      d: r.decided_at ? `Over the limit in every check, one per second: ${r.kind === "rate_limit" ? "slow down" : "block"} ${name}.`
         : off && r.detected_at ? "Protection is off: alert only." : "Is it sustained, or just a short burst?" });
     out.push({ t: "Blocked", at: since(r.blocked_at), cls: r.blocked_at ? "good" : r.detected_at && (off || over) ? "miss" : r.decided_at ? "now" : "",
       d: r.blocked_at ? `${group(r) ? "Every machine has a rule on its own switch." : `Rule confirmed on switch ${r.switch}.`}`
@@ -312,12 +321,9 @@
     } else box.append(el("div", { class: "empty" }, [el("strong", { text: "Website preview" }), "Available when the lab is running."]));
   }
   function drawMeters(v) {
-    const visits = play && v.r ? v.r.visits : state.visitor_points;
-    const recent = visits.filter(p => p.t > v.now - 4 && p.t <= v.now + 0.5);
-    const good = recent.filter(p => p.ms !== null), failed = recent.some(p => p.failed);
-    const t = good.length ? good[good.length - 1].ms : null;
-    const [note, cls] = !state.visitors_on && !play ? ["no visitors", ""] : t === null ? (recent.length ? ["not loading", "critical"] : ["measuring", ""])
-      : failed || t > 400 ? ["very slow", "critical"] : t > 100 ? ["slow", "warning"] : ["fast", "good"];
+    const { ms: t, seen, failed } = pageNow(v);
+    const [note, cls] = !state.visitors_on && !play ? ["no visitors", ""] : t === null ? (seen ? ["not loading", "critical"] : ["measuring", ""])
+      : failed || t > 400 ? ["very slow", "critical"] : t > SLOW_MS ? ["slow", "warning"] : ["fast", "good"];
     $("visit-ms").textContent = ms(t);
     $("visit-ms").className = `meter ${cls}`;
     $("visit-note").textContent = note;

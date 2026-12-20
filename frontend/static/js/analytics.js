@@ -70,7 +70,12 @@
     const a = await api("GET", "/api/analytics");
     $("an-note").textContent = a.notes;
     const o = a.mitigation_outcomes || {}, active = o.installed || 0;
-    stat("a-mit", a.mitigation_latency_seconds, "s", "no automatic block yet");
+    const METHODS = { fixed_threshold: "Fixed limit", adaptive_baseline: "Adaptive limit", group_total: "Several machines together", repeated_bursts: "Repeated bursts", failed_logins: "Failed logins" };
+    const methods = a.mitigation_latency_by_method || {}, lat = clear($("latency-rows"));
+    for (const [key, name] of Object.entries(METHODS)) {
+      const m = methods[key];
+      lat.append(el("tr", {}, [td(name), td(String(m ? m.n : 0), "num"), ...(m ? [m.mean, m.min, m.max] : [null, null, null]).map(x => td(x === null ? "—" : `${fmtNum(x, 1)} s`, "num"))]));
+    }
     stat("a-res", a.restriction_duration_seconds, "s", active ? "counted when a block ends" : "nothing blocked yet");
     $("a-out-sub").textContent = active ? `all time · ${active} active now` : "all time";
     $("a-out").textContent = `${(o.installed || 0) + (o.released || 0)} / ${o.failed || 0}`;

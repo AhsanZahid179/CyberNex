@@ -56,9 +56,10 @@ class SentryTopo(Topo):
                 self.addLink(a, b, cls=TCLink, bw=bottleneck_mbps, max_queue_size=200)
             else:
                 self.addLink(a, b)
+        ports = {h.host_id: port for (_switch, port), h in net.edge_ports().items()}
         for h in net.HOSTS:
             self.addHost(h.mn_name, ip=f"{h.ip}/{net.LAB_SUBNET.prefixlen}", mac=h.mac)
-            self.addLink(h.mn_name, h.switch)
+            self.addLink(h.mn_name, h.switch, port2=ports[h.host_id])  # the controller checks senders by port
 
 
 def _owner_ids():

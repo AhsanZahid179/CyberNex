@@ -13,6 +13,7 @@ Table layout
                           prio 1000 meter + goto 1 by ipv4_src (rate limit)
                           prio 0    goto table 1
     table 1 (forwarding): prio 10   learned flows (IPv4 per src/dst pair, ARP per MAC pair)
+                          prio 5    drop a sender that uses an address that is not its own (10 s)
                           prio 0    send to controller
 """
 from __future__ import annotations
@@ -36,6 +37,7 @@ from network import network_config as net
 LOG = logging.getLogger("sentry.controller")
 
 FORWARD_IDLE_TIMEOUT = 30
+FALSE_SENDER_TIMEOUT = 10
 STATS_INTERVAL = 1.0
 REQUEST_TIMEOUT = 3.0
 PACKET_IN_BUDGET_PER_SEC = 500  # per switch; excess packet-ins are dropped, not processed
@@ -225,6 +227,10 @@ class SentryController(app_manager.OSKenApp):
         if arp_pkt and not (net.is_lab_ip(arp_pkt.src_ip) and net.is_lab_ip(arp_pkt.dst_ip)):
             return
 
+        if not R.true_sender(self.switch_names.get(dp.id), in_port, src, src_ip):
+            self._drop_false_sender(dp, in_port, src, eth.ethertype, src_ip)
+            return
+
         table = self.mac_to_port.setdefault(dp.id, {})
         table[src] = in_port
         self._learn_host(dp.id, in_port, src, src_ip)
@@ -239,12 +245,22 @@ class SentryController(app_manager.OSKenApp):
                 self._add_flow(dp, R.TABLE_FORWARDING, R.PRIO_FORWARDING, match, inst,
                                cookie=R.FORWARDING_COOKIE, idle=FORWARD_IDLE_TIMEOUT)
             elif arp_pkt:
-                match = p.OFPMatch(in_port=in_port, eth_type=ether_types.ETH_TYPE_ARP, eth_src=src, eth_dst=dst)
+                match = p.OFPMatch(in_port=in_port, eth_type=ether_types.ETH_TYPE_ARP, eth_src=src, eth_dst=dst,
+                                   arp_spa=arp_pkt.src_ip)
                 self._add_flow(dp, R.TABLE_FORWARDING, R.PRIO_FORWARDING, match, inst,
                                cookie=R.FORWARDING_COOKIE, idle=FORWARD_IDLE_TIMEOUT)
         out = p.OFPPacketOut(datapath=dp, buffer_id=ofp.OFP_NO_BUFFER, in_port=in_port,
                              actions=actions, data=msg.data)
         self._send(dp, out)
+
+    def _drop_false_sender(self, dp, in_port, mac, eth_type, ip) -> None:
+        """A blocked machine must not get back in with another address, nor pretend to be a protected one."""
+        fields = {"in_port": in_port, "eth_src": mac, "eth_type": eth_type}
+        if ip is not None:
+            fields["ipv4_src" if eth_type == ether_types.ETH_TYPE_IP else "arp_spa"] = ip
+        self._add_flow(dp, R.TABLE_FORWARDING, R.PRIO_FALSE_SENDER, dp.ofproto_parser.OFPMatch(**fields), [],
+                       hard=FALSE_SENDER_TIMEOUT)
+        LOG.warning("false sender on %s port %s: mac %s ip %s dropped", self.switch_names.get(dp.id), in_port, mac, ip)
 
     # ------------------------------------------------------------------ statistics
     def _stats_loop(self):

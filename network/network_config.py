@@ -137,6 +137,19 @@ def validate_topology(
     return errors
 
 
+def edge_ports(hosts: Iterable[HostSpec] = HOSTS, links: Iterable[tuple] = SWITCH_LINKS) -> dict:
+    """{(switch name, port number): host}. Ports count up from 1: switch links first, then hosts in order."""
+    used: dict = {}
+    for link in links:
+        for name in link:
+            used[name] = used.get(name, 0) + 1
+    out = {}
+    for h in hosts:
+        used[h.switch] = used.get(h.switch, 0) + 1
+        out[(h.switch, used[h.switch])] = h
+    return out
+
+
 def host_by_id(host_id: str) -> Optional[HostSpec]:
     return next((h for h in HOSTS if h.host_id == host_id), None)
 

@@ -34,6 +34,7 @@ TABLE_FORWARDING = 1  # learned forwarding + table-miss to controller
 
 # Priorities (see documentation/SYSTEM_ARCHITECTURE.md §5)
 PRIO_TABLE_MISS = 0
+PRIO_FALSE_SENDER = 5  # below learned flows, above table-miss
 PRIO_FORWARDING = 10
 PRIO_QOS = 100
 PRIO_RATE_LIMIT = 1000
@@ -43,6 +44,16 @@ HARD_TIMEOUT_RANGE = (10, 7200)
 NO_TIMEOUT = 0  # OpenFlow: the rule stays until it is deleted (blocks only)
 RATE_LIMIT_KBPS_RANGE = (8, 1_000_000)
 MAX_METERS = 1000
+
+
+def true_sender(switch: Optional[str], port: int, mac: str, ip: Optional[str]) -> bool:
+    """False when a host port sends with a MAC or IP address that is not its own. Packets from
+    another switch were already checked on the switch where they entered."""
+    host = _EDGE_PORTS.get((switch, port))
+    return host is None or (mac == host.mac and ip in (None, host.ip))
+
+
+_EDGE_PORTS = net.edge_ports()
 
 
 def managed_cookie(rule_id: int) -> int:

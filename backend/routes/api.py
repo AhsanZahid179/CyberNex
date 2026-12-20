@@ -435,12 +435,18 @@ def analytics():
     and false-positive rates need ground truth from controlled experiments (Phase 8)."""
     with _db().session() as s:
         mitigations = s.scalars(select(MitigationAction).where(MitigationAction.incident_id.is_not(None))).all()
-        mitigation_latency = [_seconds(m.incident.opened_at, m.installed_at) for m in mitigations if m.incident]
+        latency: dict = {}
+        for m in mitigations:
+            if m.incident and m.installed_at:
+                i = m.incident
+                key = "failed_logins" if i.metric == "failed_logins_per_second" and i.detection_method == "fixed_threshold" \
+                    else i.detection_method
+                latency.setdefault(key, []).append(_seconds(i.opened_at, m.installed_at))
         restriction_time = [_seconds(m.installed_at, m.released_at) for m in mitigations]
         outcomes = dict(s.execute(select(MitigationAction.status, func.count())
                                   .group_by(MitigationAction.status)).all())
     return jsonify({
-        "mitigation_latency_seconds": _stats(mitigation_latency),
+        "mitigation_latency_by_method": {k: _stats(v) for k, v in latency.items()},
         "restriction_duration_seconds": _stats(restriction_time),
         "mitigation_outcomes": outcomes,
         **_experiments(),
