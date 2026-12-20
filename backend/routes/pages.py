@@ -6,6 +6,7 @@ bp = Blueprint("pages", __name__)
 
 PAGES = [
     # (endpoint, url, title, template, subtitle)
+    ("dashboard", "/dashboard", "Overview", "dashboard.html", "The whole network at a glance"),
     ("demo", "/demo", "Live Demo", "demo.html", "Attack, block, recover"),
     ("policies", "/policies", "Intents & Policies", "policies.html", "Tell the network what to protect"),
     ("incidents", "/incidents", "Incidents", "incidents.html", "Every attack, and what was done about it"),

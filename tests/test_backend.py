@@ -95,7 +95,7 @@ class BackendTests(unittest.TestCase):
     def test_sign_in_opens_live_demo_and_deleted_pages_are_gone(self):
         self.assertTrue(self._login().headers["Location"].endswith("/demo"))
         self.assertTrue(self.client.get("/").headers["Location"].endswith("/demo"))
-        for url in ("/dashboard", "/topology", "/mitigations", "/audit", "/threats", "/api/topology", "/api/audit", "/api/mitigations"):
+        for url in ("/topology", "/mitigations", "/audit", "/threats", "/api/topology", "/api/audit", "/api/mitigations"):
             self.assertEqual(self.client.get(url).status_code, 404, url)
 
     # --- configuration ---

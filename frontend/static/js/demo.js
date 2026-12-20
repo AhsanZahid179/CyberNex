@@ -36,6 +36,17 @@
   /* ---------- playback ---------- */
   const STEPS = ["attack_at", "detected_at", "decided_at", "blocked_at", "recovered_at"];
   let play = null, seenRun = null;
+  /* A finished attack leaves the screen after a while, so the page is ready for the next one. A machine
+   * that is still blocked stays on screen. The report and the comparison keep the last results. */
+  const CLEAR_AFTER = 30;  // seconds
+  let busyAt = -1e9;  // last moment something about the run was still being shown or tested
+  function expired(r) {
+    if (play || testing || running(r) || !r.ended_at || (r.sources || []).some(x => x.mitigation_id && !x.released_at)) {
+      busyAt = performance.now();
+      return false;
+    }
+    return liveNow() - Math.max(r.ended_at, r.released_at || 0) > CLEAR_AFTER && performance.now() - busyAt > CLEAR_AFTER * 1000;
+  }
 
   function events(r) {
     const out = [];
@@ -69,6 +80,7 @@
   /* The run as it looked at the moment being shown. */
   function viewed() {
     const r = last();
+    if (r && expired(r)) return { r: null, now: liveNow() };
     if (!r || !play) return { r, now: state ? liveNow() : 0 };
     const v = { ...r }, now = play.now;
     STEPS.forEach((k, i) => { if (i > play.stage) v[k] = null; });
@@ -490,7 +502,7 @@
     view = viewed();
     drawStory(view); drawMap(view); drawMeters(view); drawDevice(view);
     const key = JSON.stringify([play ? play.stage : -1, state.runs.map(({ points, visits, ...r }) => r)]);  // keep an opened explanation open
-    if (key !== reportKey) { reportKey = key; drawReport(view.r); drawCompare(); }
+    if (key !== reportKey) { reportKey = key; drawReport(view.r || last()); drawCompare(); }
   }
   let visitorsAsked = false;
   async function refresh() {

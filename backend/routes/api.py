@@ -80,13 +80,27 @@ def _engine_status(s) -> dict:
     return out
 
 
-# --- system status (top bar of every page) ----------------------------------------------
+# --- system status (top bar of every page) and the Overview page -------------------------
 @bp.get("/overview")
 def overview():
     ctrl = _controller()
     live = ctrl.get("data") if ctrl.get("connected") and "data" in ctrl else None
+    since = utcnow() - timedelta(hours=24)
     with _db().session() as s:
+        active = list(s.scalars(select(MitigationAction).where(MitigationAction.status == "installed")))
         return jsonify({
+            "active_policies": s.scalar(select(func.count()).select_from(SecurityPolicy).where(
+                SecurityPolicy.deleted_at.is_(None), SecurityPolicy.enabled.is_(True))),
+            "incidents_24h": s.scalar(select(func.count()).select_from(SecurityIncident)
+                                      .where(SecurityIncident.opened_at >= since)),
+            "open_incidents": s.scalar(select(func.count()).select_from(SecurityIncident)
+                                       .where(SecurityIncident.closed_at.is_(None))),
+            "active_mitigations": [_mitigation_summary(m) for m in active],
+            "blocked_sources": sum(1 for m in active if m.kind == "temporary_block"),
+            "rate_limited_sources": sum(1 for m in active if m.kind == "rate_limit"),
+            "recent_events": [_incident_summary(i) for i in s.scalars(
+                select(SecurityIncident).order_by(SecurityIncident.opened_at.desc()).limit(8))],
+            "hosts": len(live.get("hosts", [])) if live else None,
             "engine": _engine_status(s),
             "controller": {"connected": live is not None, "error": ctrl.get("error")},
             "switches": len(live.get("switches", [])) if live else None,
