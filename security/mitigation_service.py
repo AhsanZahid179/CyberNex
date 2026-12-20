@@ -1,6 +1,6 @@
 """Install / release mitigations through the controller and record every step in the database.
 
-Used by the security engine (automatic mitigations) and the web API (manual mitigations), so
+Used by the security engine (to block) and the web API (to unblock), so
 both paths share the same validation, cookie allocation, verification and audit trail.
 
 Sequence for an install:

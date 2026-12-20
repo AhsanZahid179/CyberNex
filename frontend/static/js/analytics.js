@@ -1,3 +1,4 @@
+/* Analytics page: real block times and the recorded experiment results. */
 "use strict";
 (() => {
   const { api, el, clear, fmtNum, emptyRow, toast } = SNG;

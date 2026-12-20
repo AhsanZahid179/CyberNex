@@ -88,7 +88,3 @@ class ControllerClient:
     def remove_rule(self, rule_id: int, dpid: Optional[str] = None) -> dict:
         path = f"/api/v1/rules/{int(rule_id)}" + (f"?dpid={dpid}" if dpid else "")
         return self._request("DELETE", path, timeout=self.rule_timeout)
-
-    def invalidate(self) -> None:
-        with self._lock:
-            self._cache = None

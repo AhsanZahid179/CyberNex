@@ -1,3 +1,4 @@
+/* Intents & Policies page: turn a sentence into a policy, list the policies, change the two settings. */
 "use strict";
 (() => {
   const { api, el, clear, fmtTime, fmtNum, statusPill, emptyRow, toast, confirmAction, showDetail } = SNG;

@@ -71,10 +71,6 @@ HOSTS: tuple = (
 )
 
 
-class TopologyError(ValueError):
-    """Raised when the lab definition is inconsistent."""
-
-
 def validate_topology(
     switches: Iterable[SwitchSpec] = SWITCHES,
     hosts: Iterable[HostSpec] = HOSTS,

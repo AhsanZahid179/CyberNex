@@ -27,9 +27,9 @@ the real ones.
 | 6 | Point at the red box, or scroll to **Attacking device** | "This is the machine behind it: its address, switch and port, the software it used, and why it was flagged. The switch is counting every packet it drops." |
 | 7 | **Test its access** | "I am asking the blocked machine to open the website now." Wait 3 seconds for **Access refused**. "It cannot." |
 | 8 | **Unblock**, then **Test its access** | "It stays blocked until the administrator decides. Now it can connect again." The box says **Access works**. |
-| 9 | **With and without protection**, then **Save as PDF** | "The two runs side by side, and a report to keep." |
+| 9 | **With and without protection** | "The two runs side by side." |
 
-Missed something? **Replay** shows the last attack again without running a new one.
+Missed something? The **Attack report** tab lists every step of the last attack with its time.
 There is nothing to set up: visitors start by themselves, and a block
 started from this page lasts until you press **Unblock**, even though the policy says 30 seconds.
 

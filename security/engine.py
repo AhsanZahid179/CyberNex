@@ -31,7 +31,7 @@ from sqlalchemy import delete, select
 from backend.services import audit, settings_service
 from controller import rules as R
 from database.models import (FlowRule, MitigationAction, NetworkDevice, NetworkHost, SecurityIncident,
-                             SecurityPolicy, SystemSetting, TrafficStatistic, utcnow)
+                             SecurityPolicy, SystemSetting, TrafficStatistic)
 from intent.policy_validator import SERVER_METRICS, Metric
 from network import network_config as net
 from security import mitigation_service

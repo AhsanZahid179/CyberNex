@@ -3,7 +3,7 @@
 University NGN project: a virtual SDN lab (Mininet + Open vSwitch + an OS-Ken OpenFlow 1.3
 controller) that turns administrator security intents into validated policies, measures real
 traffic, detects violations, enforces narrowly scoped OpenFlow rules (drop or meter), and
-recovers automatically. Everything shown on the dashboard comes from the live network or the
+recovers automatically. Everything shown on the web pages comes from the live network or the
 database; nothing is simulated or estimated.
 
 Status of every phase, with evidence: `documentation/IMPLEMENTATION_STATUS.md`.
@@ -66,8 +66,7 @@ Open http://localhost:5000 and sign in. Logs are in `runtime/logs/`. You are sig
 
 **Safe mode is ON by default.** Detection, incidents and alerts run, but no rule is installed
 automatically until an administrator turns enforcement on (with confirmation) on the
-Audit & Settings page. Manual restrictions from the Mitigation page always need confirmation,
-and protected hosts (the web server and the admin workstation) can never be restricted.
+Live Demo page. Protected hosts (the web server and the admin workstation) can never be restricted.
 
 ### Demo
 
@@ -76,13 +75,13 @@ New to the project? Start with `documentation/TEAM_GUIDE.md` or the **How it wor
 
 1. Intents & Policies: type an intent such as *"Protect the web server from any host sending
    more than 2000 packets per second for 3 seconds; block for 30 seconds"*, preview, save.
-2. Audit & Settings: turn protection on (this is safe mode off).
+2. Live Demo: turn protection on (this is safe mode off).
 3. Start a flood inside the lab:
    ```bash
    python3 network/labctl.py run tester -- python3 network/traffic.py udp --dst 10.0.0.10 --pps 4000 --seconds 30
    ```
-4. Watch Overview, Incidents (decision trail) and Topology (host shown blocked).
-   The block is removed when it expires and the incident closes once traffic is normal.
+4. Watch Live Demo (the machine is listed under "Blocked now") and Incidents (decision trail).
+   The block is removed when it expires or when you press Unblock; the incident closes once traffic is normal.
 
 Command-line equivalents: `.venv/bin/python scripts/admin_tool.py --help`.
 
@@ -96,7 +95,7 @@ Command-line equivalents: `.venv/bin/python scripts/admin_tool.py --help`.
 ## Tests and verification
 
 ```bash
-.venv/bin/python -m unittest discover -s tests          # 125 tests
+.venv/bin/python -m unittest discover -s tests          # all automated tests
 sudo bash scripts/gate_phase6.sh                        # live end-to-end web + enforcement gate
 sudo python3 experiments/runner.py --runs 5             # Scenario A/B experiments (about 30 min)
 sudo python3 experiments/resilience.py                  # controller / engine / switch restarts

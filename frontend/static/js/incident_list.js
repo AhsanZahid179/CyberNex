@@ -1,3 +1,4 @@
+/* Incidents page: the searchable list of attacks. */
 "use strict";
 (() => {
   const { api, el, clear, fmtTime, levelPill, statusPill, emptyRow, toast } = SNG;

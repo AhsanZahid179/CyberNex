@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 
 from network import lab_web_server as web
-from network.demo_control import DemoControl, DemoError
+from network.demo_control import DemoControl
 
 try:
     from backend.services import demo_service
