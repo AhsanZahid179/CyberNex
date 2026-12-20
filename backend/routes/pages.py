@@ -11,7 +11,6 @@ PAGES = [
     ("policies", "/policies", "Intents & Policies", "policies.html", "Tell the network what to protect"),
     ("incidents", "/incidents", "Incidents", "incidents.html", "Every attack, and what was done about it"),
     ("analytics", "/analytics", "Analytics", "analytics.html", "How well it works, measured"),
-    ("guide", "/guide", "How it works", "guide.html", "The whole project in plain words"),
 ]
 
 

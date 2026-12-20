@@ -71,7 +71,7 @@ Live Demo page. Protected hosts (the web server and the admin workstation) can n
 ### Demo
 
 The **Live Demo** page runs everything below with one button: see `documentation/DEMO_SCRIPT.md`.
-New to the project? Start with `documentation/TEAM_GUIDE.md` or the **How it works** page. By hand:
+New to the project? Start with `documentation/TEAM_GUIDE.md`. By hand:
 
 1. Intents & Policies: type an intent such as *"Protect the web server from any host sending
    more than 2000 packets per second for 3 seconds; block for 30 seconds"*, preview, save.

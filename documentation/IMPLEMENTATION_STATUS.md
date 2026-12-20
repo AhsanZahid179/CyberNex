@@ -6,8 +6,8 @@ Last updated: 2026-12-19
 
 ## Added after Phase 9 (branch `live-demo`)
 
-Live Demo page with the Rydex website, held blocks, attacker device details, access test, PDF report, presentation
-view and the How it works page. The Threat Monitor page became the "Happening now" filter on Incidents.
+Live Demo page with the Rydex website, held blocks, attacker device details, access test, PDF report, and presentation
+view. The Threat Monitor page became the "Happening now" filter on Incidents.
 Checked on 2026-12-19: 125 unit tests; every page and button in a browser rehearsal with a simulated controller;
 attack, block, access test and unblock, plus a timed block and a rate limit, on the real lab switches.
 The phase gates and the resilience suite below were last run on 2026-12-17, before these changes.

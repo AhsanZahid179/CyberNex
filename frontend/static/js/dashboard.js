@@ -26,13 +26,13 @@
       title = "No active policy: traffic is measured but not checked";
       text = "Add an intent on Intents & Policies so the engine knows what to protect.";
       act = ["Add a policy", "/policies"];
-    } else if (o.open_incidents > 0) {
+    } else if (o.open_incidents > 0 || restricted) {
       state = "warning";
       title = restricted ? `${plural(restricted, "host")} blocked` : `${plural(o.open_incidents, "possible attack")} being checked`;
-      text = o.safe_mode ? "Protection is off: attacks are detected and recorded but not blocked."
-        : restricted ? "The attack was stopped at the switch. Unblock the host when you are ready."
+      text = restricted ? "The attack was stopped at the switch. Unblock the host when you are ready."
+        : o.safe_mode ? "Protection is off: attacks are detected and recorded but not blocked."
         : "Waiting to see whether it is a short burst or a real attack.";
-      if (restricted) act = ["See the block", "/demo"];
+      if (restricted) act = [restricted > 1 ? "See the blocks" : "See the block", "#", () => showBlocks(o.active_mitigations)];
     } else {
       state = o.safe_mode ? "warning" : "good";
       title = o.safe_mode ? "No threats · protection is off" : "Network protected · no threats";
@@ -44,7 +44,21 @@
     $("posture-title").textContent = title;
     $("posture-text").textContent = text;
     action.classList.toggle("hidden", !act);
-    if (act) { action.textContent = act[0]; action.href = act[1]; }
+    if (act) {
+      action.textContent = act[0];
+      action.href = act[1];
+      action.onclick = act[2] ? ev => { ev.preventDefault(); act[2](); } : null;
+    }
+  }
+
+  /* Details of every blocked device, in a window on this page. */
+  async function showBlocks(list) {
+    try {
+      const devices = await Promise.all(list.map(m => api("GET", `/api/devices/${m.source_ip}`)));
+      const done = async () => { document.getElementById("detail-dialog").close(); await load(); };
+      showDetail(list.length > 1 ? "Blocked devices" : "Blocked device",
+        el("div", { class: "dev-list" }, devices.map(d => SNG.deviceView(d, { onChange: done }))));
+    } catch (e) { SNG.toast(e.message, "error"); }
   }
 
   /* ------------------------------------------------------------------ indicators */
@@ -88,7 +102,7 @@
       mit.append(el("li", {}, [
         el("div", { class: "r-top" }, [
           statusPill(m.kind === "rate_limit" ? "Slowed" : "Blocked", m.kind === "rate_limit" ? "warning" : "critical"),
-          el("strong", { class: "r-who", text: who(m) }),
+          el("button", { class: "link-btn r-who", type: "button", title: "Show details", text: who(m), onclick: () => showBlocks([m]) }),
           el("span", { class: "r-left", text: left === null ? "until unblocked" : `${left}s left` })]),
         left === null ? "" : bar,
         el("div", { class: "r-sub", text: `${m.source_ip} · switch ${m.switch || "?"} · ${m.origin}${m.rate_limit_kbps ? ` · ${m.rate_limit_kbps} kbps` : ""}` })]));
