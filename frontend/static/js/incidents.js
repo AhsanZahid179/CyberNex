@@ -17,7 +17,7 @@ window.SNGIncident = (() => {
       server ? " (reported by the lab web server)." : " (OpenFlow flow counters on its ingress switch)."]);
     steps.push([group ? "Other machines did the same. Compared with the share each one may send in a group, " : "Compared with the policy threshold ", el("strong", { text: `${fmtNum(i.threshold, 1)} ${unit}` }),
       i.threat_level === "critical"
-        ? ` and found above it for ${fmtNum(i.sustained_seconds ?? 0, 1)} s without a gap → `
+        ? ` and found above it for ${fmtNum(i.sustained_seconds ?? 0, 1)} s ${i.detection_method === "repeated_bursts" ? "in total, in repeated bursts" : "without a gap"} → `
         : ` → above the warning level but not sustained long enough for CRITICAL → `,
       levelPill(i.threat_level), "."]);
     const d = i.decision;
@@ -61,7 +61,7 @@ window.SNGIncident = (() => {
         el("hr"),
         kv([
           ["Source", el("span", { class: "mono", text: i.source_ip })], ["Destination", i.destination_ip || "—"],
-          ["Detection method", { adaptive_baseline: "Adaptive", group_total: "Several machines together" }[i.detection_method] || "Fixed limit"],
+          ["Detection method", { adaptive_baseline: "Adaptive", group_total: "Several machines together", repeated_bursts: "Repeated bursts" }[i.detection_method] || "Fixed limit"],
           ["Policy", i.policy ? `#${i.policy.id} ${i.policy.name}${i.policy.deleted ? " (deleted)" : ""}` : "—"],
           ["Detected", fmtTime(i.opened_at, true)], ["Closed", fmtTime(i.closed_at, true)],
         ]),

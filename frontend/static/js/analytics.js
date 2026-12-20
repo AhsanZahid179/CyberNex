@@ -2,11 +2,11 @@
 (() => {
   const { api, el, clear, fmtNum, emptyRow, toast } = SNG;
   const $ = id => document.getElementById(id);
-  const stat = (id, s, unit) => {
+  const stat = (id, s, unit, none) => {
     const v = $(id);
     v.textContent = s.n ? `${fmtNum(s.mean, 2)} ${unit}` : "No data";
     v.classList.toggle("na", !s.n);
-    $(`${id}-sub`).textContent = s.n ? `average of ${s.n} · ${fmtNum(s.min, 1)} to ${fmtNum(s.max, 1)} s` : "nothing blocked yet";
+    $(`${id}-sub`).textContent = s.n ? `average of ${s.n} · ${fmtNum(s.min, 1)} to ${fmtNum(s.max, 1)} s` : none;
   };
   const LABELS = {
     A0_no_attack: "No attack",
@@ -69,9 +69,10 @@
   async function load() {
     const a = await api("GET", "/api/analytics");
     $("an-note").textContent = a.notes;
-    stat("a-mit", a.mitigation_latency_seconds, "s");
-    stat("a-res", a.restriction_duration_seconds, "s");
-    const o = a.mitigation_outcomes || {};
+    const o = a.mitigation_outcomes || {}, active = o.installed || 0;
+    stat("a-mit", a.mitigation_latency_seconds, "s", "no automatic block yet");
+    stat("a-res", a.restriction_duration_seconds, "s", active ? "counted when a block ends" : "nothing blocked yet");
+    $("a-out-sub").textContent = active ? `all time · ${active} active now` : "all time";
     $("a-out").textContent = `${(o.installed || 0) + (o.released || 0)} / ${o.failed || 0}`;
 
     const sum = clear($("sum-rows"));

@@ -16,6 +16,8 @@ import http.client
 import json
 import os
 import signal
+import socket
+import struct
 import sys
 import threading
 import time
@@ -118,6 +120,10 @@ def flood_worker(a, n: int, stop: threading.Event, tally: Tally) -> None:
                 tally.add(True, (time.perf_counter() - now) * 1000)
             except (OSError, http.client.HTTPException):
                 tally.add(False, 0)
+                if conn.sock is not None:
+                    # drop what is still queued: the kernel would keep resending it, and after an unblock
+                    # those old requests would arrive together and look like a new attack
+                    conn.sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
                 conn.close()
                 conn = None
             i += 1

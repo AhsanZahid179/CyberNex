@@ -107,8 +107,11 @@ def _command(doc: dict, action: str, details: dict | None = None):
 
 def _prepare(session, scenario: str) -> None:
     """Put the settings a run needs in place, so the page needs no options: the detection method of
-    the scenario, and blocks that last until the administrator ends them."""
-    wanted = {"detection_mode": SCENARIOS[scenario], "hold_blocks": True}
+    the scenario and, unless the administrator chose otherwise in Settings, blocks that last until
+    somebody ends them."""
+    wanted = {"detection_mode": SCENARIOS[scenario]}
+    if settings_service.get_setting(session, "hold_blocks") is None:
+        wanted["hold_blocks"] = True
     before = {k: settings_service.get_setting(session, k) for k in wanted}
     changed = {k: {"before": before[k], "after": v} for k, v in wanted.items() if before[k] != v}
     for key in changed:

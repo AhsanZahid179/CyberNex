@@ -61,7 +61,9 @@ def _signs(session, incident, web: dict) -> list:
         normal = _normal_rate(session, incident)
         if normal and incident.observed_value > 3 * normal:
             out.append(f"That is about {incident.observed_value / normal:,.0f} times a normal visitor ({normal:g} requests/s).")
-    if incident.sustained_seconds and incident.sustained_seconds >= 1:
+    if incident.detection_method == "repeated_bursts":
+        out.append(f"Kept stopping and starting: {incident.sustained_seconds:.0f} s over the limit in total.")
+    elif incident.sustained_seconds and incident.sustained_seconds >= 1:
         out.append(f"Stayed over the limit for {incident.sustained_seconds:.0f} s, so it was not a short burst.")
     agent = web.get("user_agent")
     if agent and "mozilla" not in agent.lower():

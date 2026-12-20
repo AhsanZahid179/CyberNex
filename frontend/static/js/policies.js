@@ -3,7 +3,7 @@
   const { api, el, clear, fmtTime, fmtNum, statusPill, emptyRow, toast, confirmAction, showDetail } = SNG;
   const $ = id => document.getElementById(id);
   const form = $("builder");
-  let meta = null, editingId = null, lastIntent = null;
+  let meta = null, editingId = null, lastIntent = null, hold = false;
 
   const METRIC_NAME = { http_requests_per_second: "web requests per second", packets_per_second: "packets per second", bits_per_second: "bits per second", failed_logins_per_second: "failed logins per second" };
   const RESPONSE_LABEL = { monitor_only: "Monitor only", warning: "Warn", rate_limit: "Rate-limit", temporary_block: "Temporary block" };
@@ -12,6 +12,7 @@
     return `more than ${fmtNum(p.threshold)} ${METRIC_NAME[p.metric] || p.metric} for ${p.duration_seconds} s`;
   }
   function responseText(p) {
+    if (hold && p.response === "temporary_block") return "Block until you unblock it";
     let t = RESPONSE_LABEL[p.response] || p.response;
     if (p.response === "rate_limit") t += ` to ${p.rate_limit_kbps} kbps`;
     if (p.block_duration_seconds) t += ` · ${p.block_duration_seconds} s`;
@@ -80,7 +81,8 @@
 
   async function loadPolicies() {
     const rows = clear($("policy-rows"));
-    const policies = await api("GET", "/api/policies");
+    const [policies, settings] = await Promise.all([api("GET", "/api/policies"), api("GET", "/api/settings")]);
+    hold = settings.hold_blocks === true;
     if (!policies.length) {
       rows.append(emptyRow(8, "No policies yet", "Create one from an intent or with the builder. Detection only runs for enabled policies."));
       return;
@@ -106,7 +108,8 @@
         el("td", {}, [el("strong", { text: p.name }), p.intent_text ? el("div", { class: "muted small", text: `“${p.intent_text}”` }) : ""]),
         el("td", { class: "mono", text: p.target }),
         el("td", { text: describe(p) }),
-        el("td", { text: responseText(p) }),
+        el("td", {}, [responseText(p), hold && p.response === "temporary_block"
+          ? el("div", { class: "muted small", text: `The policy's ${p.block_duration_seconds} s is not used. Change this in Settings.` }) : ""]),
         el("td", {}, statusPill(p.enabled ? "Enabled" : "Disabled", p.enabled ? "good" : "")),
         el("td", { class: "muted", text: p.origin }),
         el("td", { class: "num", text: p.version }),

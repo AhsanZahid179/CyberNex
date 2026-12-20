@@ -38,6 +38,7 @@ from security import mitigation_service
 from security.decision_engine import DecisionAction, DecisionEngine, EngineContext
 from security.detection_engine import (AdaptiveDetector, Observation, PolicyThreshold, ThreatState,
                                        ThresholdDetector)
+from security.burst_detector import METHOD as BURST_METHOD, BurstDetector
 from security.group_detector import METHOD as GROUP_METHOD, GroupDetector
 from security.measurement import TrafficMeter
 from security.recovery import ActiveMitigation, MitigationKind, MitigationRegistry, Origin
@@ -82,6 +83,7 @@ class SecurityEngine:
         self.meter = TrafficMeter()
         self.detector = ThresholdDetector()
         self.group = GroupDetector()
+        self.burst = BurstDetector()
         self.detection_mode = "fixed_threshold"  # system setting `detection_mode` switches it per cycle
         self.registry = MitigationRegistry()
         self.decisions = DecisionEngine(self.registry)
@@ -158,6 +160,9 @@ class SecurityEngine:
             for source, obs in observed:
                 report.observations += 1
                 assessment = self.detector.observe(threshold, source, obs)
+                bursts = self.burst.observe(threshold, source, obs)
+                if bursts and assessment.state is not ThreatState.CRITICAL:
+                    assessment = bursts
                 if source in group and assessment.state is not ThreatState.CRITICAL:
                     assessment = group[source]
                 decision = self.decisions.decide(assessment, policy, ctx)
@@ -308,7 +313,7 @@ class SecurityEngine:
             else:
                 if assessment.state is ThreatState.CRITICAL and inc.threat_level != "critical":
                     inc.threat_level = "critical"
-                    if assessment.method == GROUP_METHOD:
+                    if assessment.method in (GROUP_METHOD, BURST_METHOD):
                         inc.detection_method, inc.threshold = assessment.method, assessment.threshold
                 inc.observed_value = max(inc.observed_value or 0, assessment.observed)
                 inc.sustained_seconds = max(inc.sustained_seconds or 0, assessment.sustained_seconds)
@@ -360,6 +365,7 @@ class SecurityEngine:
                                                        incident_id=incident_id))
                     self.detector.forget(source=assessment.source)
                     self.group.forget(source=assessment.source)
+                    self.burst.forget(source=assessment.source)
                     LOG.info("mitigation %s installed: %s %s %s", m.id, kind, m.source_ip,
                              f"for {m.duration_seconds}s" if m.duration_seconds else "until released")
                 else:
@@ -554,5 +560,6 @@ class SecurityEngine:
             if old is not None and old != version:
                 self.detector.forget(policy_id=pid)
                 self.group.forget(policy_id=pid)
+                self.burst.forget(policy_id=pid)
                 self.decisions.forget_alerts()
         self._policy_versions = dict(versions)

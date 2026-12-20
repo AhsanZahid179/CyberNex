@@ -150,7 +150,10 @@ def report(run: dict, incident: SecurityIncident | None, now: float, others: tup
         "block_seconds": mitigation.duration_seconds if mitigation else None,
         "rule": next(({"cookie": r.cookie, "priority": r.priority} for r in mitigation.flow_rules), None)
         if mitigation else None,
-        "peak_rps": max(rates) if rates else None,
+        # the engine's own measurement (also in the chart and the device card); the attack tool counts its
+        # seconds from another starting point, so its peak differs by a few requests
+        "peak_rps": round(incident.observed_value) if incident and not others and incident.observed_value
+        else max(rates) if rates else None,
         "requests_sent": sum(p["sent"] for p in run.get("points") or []),
         "requests_failed": sum(p["failed"] for p in run.get("points") or []),
         "requests_reached": sum((run.get("paths") or {}).values()),

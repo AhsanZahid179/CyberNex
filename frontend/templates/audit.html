@@ -25,7 +25,14 @@
       <option value="fixed_threshold">Fixed limit (from the policy)</option>
       <option value="adaptive_baseline">Adaptive (learns normal traffic)</option>
     </select>
-    <p class="muted small">Adaptive learns each machine's usual rate. It can react at as little as half the policy limit, never above it. Live Demo picks the right method for each attack by itself.</p>
+    <p class="muted small">Adaptive learns each machine's usual rate. It can react at as little as half the policy limit, never above it. Live Demo switches back to the fixed limit each time it starts an attack.</p>
+    <hr class="muted">
+    <label for="s-hold">How long a block lasts</label>
+    <select id="s-hold">
+      <option value="true">Until you unblock the device</option>
+      <option value="false">For the time set in the policy</option>
+    </select>
+    <p class="muted small">Applies to automatic blocks placed from now on, also in Live Demo.</p>
   </div>
 </section>
 {% endblock %}

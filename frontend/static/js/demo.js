@@ -94,7 +94,8 @@
     duration_seconds: 3, response: "temporary_block", block_duration_seconds: 30, enabled: true,
   }).then(() => toast("Website policy created", "success"));
 
-  $("btn-flood").onclick = () => act(() => api("POST", "/api/demo/start", { scenario: "flood" }));
+  const ATTACKS = ["flood", "group", "password"].map(scenario => [$(`btn-${scenario}`), scenario]);
+  for (const [button, scenario] of ATTACKS) button.onclick = () => act(() => api("POST", "/api/demo/start", { scenario }));
   $("btn-stop").onclick = () => act(() => api("POST", "/api/demo/stop", {}));
   $("prot-on").onclick = () => act(() => setProtection(true));
   $("prot-off").onclick = () => act(() => setProtection(false));
@@ -112,8 +113,10 @@
   function drawControls() {
     const r = last(), ready = state.lab && state.controller && state.engine && !!state.policy;
     const can = ready && !running(r) && !state.busy, adaptive = state.detection_mode === "adaptive_baseline";
-    $("btn-flood").disabled = !can;
-    $("btn-flood").classList.toggle("hidden", running(r));
+    for (const [button] of ATTACKS) {
+      button.disabled = !can;
+      button.classList.toggle("hidden", running(r));
+    }
     $("btn-stop").classList.toggle("hidden", !running(r));
     for (const [id, on] of [["prot-on", state.protection], ["prot-off", !state.protection]]) {
       $(id).className = on ? "on" : "";
@@ -122,7 +125,7 @@
     }
     const p = state.policy;
     $("demo-hint").textContent = !running(r) && state.busy ? state.busy
-      : p ? `Limit: ${fmtNum(p.limit)} requests/s for ${p.seconds} s${adaptive ? `, or as low as ${fmtNum(p.limit / 2)} (adaptive)` : ""}` : "";
+      : p ? `Limit: ${fmtNum(p.limit)} requests/s for ${p.seconds} s${adaptive ? `, or as low as ${fmtNum(p.limit / 2)} (adaptive)` : ""}. ${p.response !== "temporary_block" ? "" : state.hold_blocks ? "A block lasts until you unblock it." : `A block lasts ${p.block_seconds} s.`}` : "";
     const box = clear($("demo-setup"));
     let msg = null, button = null;
     if (!state.lab) msg = state.lab_error;
@@ -171,7 +174,7 @@
       d: r.decided_at ? `Over the limit long enough: ${r.kind === "rate_limit" ? "slow down" : "block"} ${name}.`
         : off && r.detected_at ? "Protection is off: alert only." : "Is it sustained, or just a short burst?" });
     out.push({ t: "Blocked", at: since(r.blocked_at), cls: r.blocked_at ? "good" : r.detected_at && (off || over) ? "miss" : r.decided_at ? "now" : "",
-      d: r.blocked_at ? `${group(r) ? "Every machine has a rule on its own switch." : `Rule confirmed on switch ${r.switch}.`} ${fmtNum(r.requests_failed, 0)} requests failed.`
+      d: r.blocked_at ? `${group(r) ? "Every machine has a rule on its own switch." : `Rule confirmed on switch ${r.switch}.`}`
         : off ? "Nothing blocks the attacker." : "A rule goes on the attacker's own switch." });
     out.push({ t: "Recovered", at: since(r.recovered_at), cls: r.recovered_at ? "good" : over && !r.blocked_at ? "miss" : r.blocked_at ? "now" : "",
       d: r.recovered_at ? (r.recovered_ms === null ? "Traffic is normal and the incident is closed." : `Rydex loads in ${ms(r.recovered_ms)}${guessing(r) ? "" : " again"}.`)
@@ -372,7 +375,7 @@
         [group(r) ? "Attackers" : "Attacker", r.sources.map(x => `${x.host} · ${x.ip}`).join(", ")],
         ["Peak rate", r.peak_rps ? `${fmtNum(r.peak_rps, 0)} ${guessing(r) ? "wrong passwords" : "requests"}/s${group(r) ? " in total" : r.limit ? ` (limit ${fmtNum(r.limit, 0)})` : ""}` : "—"],
         ["Reached the website", `${r.requests_reached.toLocaleString()} requests`],
-        ["Failed for the attacker", `${r.requests_failed.toLocaleString()} requests`],
+        ["Failed for the attacker", `${r.requests_failed.toLocaleString()} requests${r.ended_at ? "" : " so far"}`],
         ["Pages hit", r.pages.length ? r.pages.map(p => `${p.path} ×${p.hits.toLocaleString()}`).join(", ") : "—"],
       ]), kv([
         ["Detected", delta(r.detected_at)],

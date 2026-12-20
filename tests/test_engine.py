@@ -290,6 +290,18 @@ class EngineScenarioTests(unittest.TestCase):
         self.assertEqual(self.ctl.installed, {})
         self.assertEqual(self.incidents()[0].status, "recovered")
 
+    def test_attacker_who_pauses_is_blocked(self):
+        self.add_policy()
+        self.set_safe_mode(False)
+        self.tick(seconds=2)
+        for _ in range(8):
+            self.tick(tester_pps=5000, seconds=2)
+            self.tick(seconds=2)
+            if self.mitigations():
+                break
+        self.assertEqual([m.source_ip for m in self.mitigations()], [TESTER])
+        self.assertEqual(self.incidents()[-1].detection_method, "repeated_bursts")
+
     def test_reoffending_source_gets_escalated_duration(self):
         self.add_policy()
         self.set_safe_mode(False)

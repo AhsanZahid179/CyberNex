@@ -42,6 +42,15 @@
         toast(`Detection method: ${mode === "adaptive_baseline" ? "adaptive" : "fixed limit"}`, "success"); await loadSettings(); loadAudit(false);
       } catch (e) { toast(e.message, "error"); det.value = s.detection_mode || "fixed_threshold"; }
     };
+    const hold = $("s-hold");
+    hold.value = String(s.hold_blocks === true);
+    hold.onchange = async () => {
+      try {
+        await api("PUT", "/api/settings", { hold_blocks: hold.value === "true" });
+        toast(hold.value === "true" ? "Blocks last until you unblock the device" : "Blocks last as long as the policy says", "success");
+        await loadSettings(); loadAudit(false);
+      } catch (e) { toast(e.message, "error"); hold.value = String(s.hold_blocks === true); }
+    };
     clear($("safe-state")).append(statusPill(s.safe_mode ? "Protection off" : "Protection on", s.safe_mode ? "warning" : "good"));
     const btn = $("safe-toggle");
     btn.textContent = s.safe_mode ? "Turn protection on…" : "Turn protection off";
