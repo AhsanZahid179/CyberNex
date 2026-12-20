@@ -12,7 +12,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 BASE = "http://127.0.0.1:5000"
-PAGES = ["demo", "dashboard", "topology", "policies", "incidents", "mitigations", "analytics", "audit", "guide"]
+PAGES = ["demo", "policies", "incidents", "analytics", "guide"]
 
 
 def main() -> int:
@@ -44,7 +44,7 @@ def main() -> int:
         page.fill("#username", user)
         page.fill("#password", password)
         page.click("button[type=submit]")
-        page.wait_for_url(f"{BASE}/dashboard")
+        page.wait_for_url(f"{BASE}/demo")
 
         for name in PAGES:
             current["name"] = name
@@ -80,64 +80,34 @@ def main() -> int:
                 problems.append("incident detail: decision trail missing")
         else:
             print("SKIP  ui incident detail (no incidents in this database)")
-        current["name"] = "dashboard-table"
-        page.goto(f"{BASE}/dashboard")
-        page.wait_for_timeout(2500)
-        btn = page.locator("#chart-switch .link-btn")
+        current["name"] = "chart-table"
+        page.goto(f"{BASE}/demo")
+        page.click("#tab-charts")
+        page.wait_for_timeout(5000)
+        btn = page.locator("#chart-ms .link-btn")
         if btn.count():
             btn.first.click()
-            # the dashboard refreshes every 5 s: the table must survive several refreshes
-            page.wait_for_timeout(12000)
-            rows = page.locator("#chart-switch .chart-table:not(.hidden) tbody tr").count()
-            label = page.text_content("#chart-switch .link-btn") or ""
-            ok = rows > 0 and label.strip() == "Hide table"
-            print(f"{'PASS' if ok else 'FAIL'}  ui chart table stays open across refreshes ({rows} rows, button '{label.strip()}')")
+            page.wait_for_timeout(5000)  # the page refreshes every second: the table must stay open
+            rows = page.locator("#chart-ms .chart-table:not(.hidden) tbody tr").count()
+            label = (page.text_content("#chart-ms .link-btn") or "").strip()
+            ok = rows > 0 and label == "Hide table"
+            print(f"{'PASS' if ok else 'FAIL'}  ui chart table stays open across refreshes ({rows} rows, button '{label}')")
             passed += ok
             if not ok:
-                problems.append("dashboard: chart table closed by a refresh")
-            page.screenshot(path=f"{outdir}/{tag}dashboard-table.png", full_page=True)
-            page.locator("#chart-switch .link-btn").click()
+                problems.append("demo: chart table closed by a refresh")
         else:
             print("SKIP  ui chart table (no traffic data)")
-
-        current["name"] = "dashboard-tabs"
-        page.click(".seg [data-view=http]")
-        page.wait_for_timeout(300)
-        ok = page.locator("#chart-http").is_visible() and not page.locator("#chart-switch").is_visible() \
-            and "HTTP" in (page.text_content("#chart-title") or "")
-        page.wait_for_timeout(6000)  # a refresh must not switch the view back
-        ok = ok and page.locator("#chart-http").is_visible()
-        print(f"{'PASS' if ok else 'FAIL'}  ui traffic view switch (Packets / HTTP)")
-        passed += ok
-        if not ok:
-            problems.append("dashboard: traffic view switch")
-        page.click(".seg [data-view=switch]")
-
-        current["name"] = "dashboard-event"
-        ev = page.locator("#events tr.clickable")
-        if ev.count():
-            ev.first.click()
-            page.wait_for_selector("#detail-dialog[open]", timeout=5000)
-            ok = "Explanation" in (page.text_content("#detail-body") or "")
-            page.screenshot(path=f"{outdir}/{tag}dashboard-event.png")
-            page.click("#detail-close")
-            print(f"{'PASS' if ok else 'FAIL'}  ui dashboard event details")
-            passed += ok
-            if not ok:
-                problems.append("dashboard: event detail missing explanation")
-        else:
-            print("SKIP  ui dashboard event details (no events)")
 
         if "--idle-test" in sys.argv:
             # needs the web app started with SENTRY_IDLE_MINUTES=1. No input from here on:
             # background refreshes continue, but must not keep the session alive.
             current["name"] = "idle"
-            page.goto(f"{BASE}/dashboard")
+            page.goto(f"{BASE}/demo")
             page.wait_for_selector("#idle-warning:not(.hidden)", timeout=60000)
             page.screenshot(path=f"{outdir}/{tag}idle-warning.png")
             page.click("#idle-stay")
             page.wait_for_timeout(1500)
-            stayed = page.url.endswith("/dashboard") and not page.locator("#idle-warning").is_visible()
+            stayed = page.url.endswith("/demo") and not page.locator("#idle-warning").is_visible()
             print(f"{'PASS' if stayed else 'FAIL'}  ui idle warning shown, 'Stay signed in' keeps the session")
             passed += stayed
             page.wait_for_url(f"{BASE}/login", timeout=90000)

@@ -55,7 +55,7 @@ class BackendTests(unittest.TestCase):
                                                 "csrf_token": self._token()})
 
     def _api(self, method, url, body=None):
-        token = self._token("/dashboard")
+        token = self._token("/demo")
         return self.client.open(url, method=method, json=body, headers={"X-CSRFToken": token})
 
     def _audit_actions(self):
@@ -92,13 +92,11 @@ class BackendTests(unittest.TestCase):
             self.assertEqual(settings()[1], False)  # the administrator's choice is kept
         self.assertIn("settings_changed", self._audit_actions())
 
-    def test_pages_render_and_old_threat_monitor_address_redirects(self):
-        from backend.routes.pages import PAGES
-        self._login()
-        for _e, url, *_ in PAGES:
-            self.assertEqual(self.client.get(url).status_code, 200, url)
-        r = self.client.get("/threats")
-        self.assertEqual((r.status_code, r.headers["Location"]), (302, "/incidents?show=active"))
+    def test_sign_in_opens_live_demo_and_deleted_pages_are_gone(self):
+        self.assertTrue(self._login().headers["Location"].endswith("/demo"))
+        self.assertTrue(self.client.get("/").headers["Location"].endswith("/demo"))
+        for url in ("/dashboard", "/topology", "/mitigations", "/audit", "/threats", "/api/topology", "/api/audit", "/api/mitigations"):
+            self.assertEqual(self.client.get(url).status_code, 404, url)
 
     # --- configuration ---
     def test_config_refuses_weak_secret_and_remote_controller(self):
@@ -139,7 +137,7 @@ class BackendTests(unittest.TestCase):
         cookie = resp.headers.get("Set-Cookie", "")
         self.assertIn("HttpOnly", cookie)
         self.assertIn("SameSite=Strict", cookie)
-        page = self.client.get("/dashboard")
+        page = self.client.get("/demo")
         self.assertEqual(page.status_code, 200)
         for header in ("Content-Security-Policy", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy"):
             self.assertIn(header, page.headers)
@@ -222,48 +220,39 @@ class BackendTests(unittest.TestCase):
         o = self.client.get("/api/overview").get_json()
         self.assertFalse(o["controller"]["connected"])
         self.assertIsNone(o["switches"])
-        self.assertIsNone(o["hosts"])
-        self.assertEqual(o["recent_events"], [])
         self.assertEqual(self.client.get("/api/traffic").get_json()["series"], [])
 
-    def test_manual_mitigation_validation_and_controller_down(self):
-        self._login()
-        req = {"source_ip": "10.0.0.66", "kind": "temporary_block", "duration_seconds": 60}
-        self.assertEqual(self._api("POST", "/api/mitigations", req).status_code, 400)  # not confirmed
-        bad = [dict(req, source_ip="10.0.0.1"), dict(req, source_ip="8.8.8.8"), dict(req, duration_seconds=5),
-               dict(req, kind="drop_everything"), dict(req, kind="rate_limit"), dict(req, match="any")]
-        for body in bad:
-            resp = self._api("POST", "/api/mitigations", dict(body, confirm=True))
-            self.assertEqual(resp.status_code, 400, body)
-        # controller unreachable: recorded as failed, honestly reported
-        resp = self._api("POST", "/api/mitigations", dict(req, confirm=True))
-        self.assertEqual(resp.status_code, 502)
-        self.assertEqual(resp.get_json()["mitigation"]["status"], "failed")
-        self.assertIn("mitigation_failed", self._audit_actions())
+    def test_protected_and_unknown_machines_are_never_blocked(self):
+        from security.mitigation_service import MitigationError, check_request
+        for bad in [("temporary_block", "10.0.0.1", 60, None), ("temporary_block", "8.8.8.8", 60, None),
+                    ("temporary_block", "10.0.0.66", 5, None), ("drop_everything", "10.0.0.66", 60, None), ("rate_limit", "10.0.0.66", 60, None)]:
+            with self.subTest(bad=bad), self.assertRaises(MitigationError):
+                check_request(*bad)
 
-    def test_manual_mitigation_install_and_release(self):
+    def test_any_blocked_machine_can_be_unblocked_from_live_demo(self):
+        """Even when the lab has restarted and no longer remembers the attack."""
+        from unittest import mock
+        from backend.services import demo_service
+        from security import mitigation_service
         from tests.test_engine import FakeClock, FakeController
         fake = FakeController(FakeClock())
         self.app.extensions["sentry_controller"] = fake
+        db = self.app.extensions["sentry_db"]
+        for kind, ip, kbps in (("temporary_block", "10.0.0.66", None), ("temporary_block", "10.0.0.3", None), ("rate_limit", "10.0.0.4", 256)):
+            mitigation_service.install(db, fake, kind=kind, source_ip=ip, duration=60, kbps=kbps, origin="automatic", admin=None)
         self._login()
-        resp = self._api("POST", "/api/mitigations", {"source_ip": "10.0.0.66", "kind": "rate_limit",
-                                                      "duration_seconds": 60, "rate_limit_kbps": 256, "confirm": True})
-        self.assertEqual(resp.status_code, 201, resp.get_json())
-        m = resp.get_json()
-        self.assertEqual((m["status"], m["origin"], m["switch"]), ("installed", "manual", "s1"))
-        rule = next(iter(fake.installed.values()))
-        self.assertEqual((rule["kind"], rule["kbps"], rule["hard_timeout"]), ("ratelimit", 256, 60))
-        dup = self._api("POST", "/api/mitigations", {"source_ip": "10.0.0.66", "kind": "temporary_block",
-                                                     "duration_seconds": 60, "confirm": True})
-        self.assertEqual(dup.status_code, 400)  # one active mitigation per source
-        self.assertEqual(self._api("POST", f"/api/mitigations/{m['id']}/release", {}).status_code, 400)
-        rel = self._api("POST", f"/api/mitigations/{m['id']}/release", {"confirm": True})
-        self.assertEqual(rel.get_json()["status"], "released")
+        with mock.patch.object(demo_service, "ask", side_effect=demo_service.DemoUnavailable("off")):
+            blocks = self.client.get("/api/demo").get_json()["blocks"]
+            self.assertEqual([b["host"] for b in blocks], ["tester", "client_3", "client_4"])
+            for b in blocks:
+                url = f"/api/mitigations/{b['id']}/release"
+                self.assertEqual(self.client.post(url, json={"confirm": True}).status_code, 400)  # no CSRF token
+                self.assertEqual(self._api("POST", url, {}).status_code, 400)  # not confirmed
+                self.assertEqual(self._api("POST", url, {"confirm": True}).get_json()["status"], "released")
+                self.assertEqual(self._api("POST", url, {"confirm": True}).status_code, 409)
+            self.assertEqual(self.client.get("/api/demo").get_json()["blocks"], [])
         self.assertEqual(fake.installed, {})
-        self.assertEqual(self._api("POST", f"/api/mitigations/{m['id']}/release", {"confirm": True}).status_code, 409)
-        actions = self._audit_actions()
-        self.assertIn("mitigation_installed", actions)
-        self.assertIn("mitigation_released", actions)
+        self.assertEqual(self._audit_actions().count("mitigation_released"), 3)
 
     def test_traffic_is_averaged_per_cycle_not_summed(self):
         from datetime import timedelta
@@ -343,14 +332,14 @@ class BackendTests(unittest.TestCase):
         self._age_session(idle=40)  # 40 s after the reported activity: still fine
         self.assertEqual(self.client.get("/api/overview").status_code, 200)
         self._age_session(idle=idle - 70)  # 30 s before the limit (ages add up)
-        self.assertEqual(self.client.get("/dashboard").status_code, 200)  # a page load is activity
+        self.assertEqual(self.client.get("/demo").status_code, 200)  # a page load is activity
         self._age_session(idle=40)
         self.assertEqual(self.client.get("/api/overview").status_code, 200)
 
     def test_idle_page_load_redirects_to_login(self):
         self._login()
         self._age_session(idle=self.app.config["SESSION_IDLE_SECONDS"] + 5)
-        r = self.client.get("/dashboard")
+        r = self.client.get("/demo")
         self.assertEqual(r.status_code, 302)
         self.assertIn("/login", r.headers["Location"])
 
@@ -372,16 +361,6 @@ class BackendTests(unittest.TestCase):
         from backend.config import ConfigError, load_config
         with self.assertRaises(ConfigError):
             load_config({"SECRET_KEY": "k" * 48, "SESSION_IDLE_SECONDS": 5})
-
-    def test_overview_names_hosts(self):
-        from database.models import SecurityIncident
-        self._login()
-        with self.app.extensions["sentry_db"].session() as s:
-            s.add(SecurityIncident(source_ip="10.0.0.66", threat_level="critical", status="open", metric="packets_per_second",
-                                   observed_value=4000, threshold=2000, explanation="x", detection_method="fixed_threshold",
-                                   decision="enforce"))
-        ev = self.client.get("/api/overview").get_json()["recent_events"][0]
-        self.assertEqual(ev["source_host"], "tester")
 
     def test_analytics_reads_recorded_experiments_and_skips_bad_lines(self):
         from backend.routes import api as api_mod
@@ -420,7 +399,6 @@ class BackendTests(unittest.TestCase):
         self._login()
         o = self.client.get("/api/overview").get_json()
         self.assertFalse(o["engine"]["running"])
-        self.assertEqual(o["active_mitigations"], [])
 
     def test_audit_never_stores_passwords(self):
         self._login("wrong-password-123")

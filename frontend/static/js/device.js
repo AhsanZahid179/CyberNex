@@ -1,6 +1,5 @@
-/* Device details, shared by Live Demo, Topology, Overview and Mitigation.
+/* Device details, used by Live Demo.
  *   SNG.deviceView(data, {onChange, extra, note})  -> node
- *   SNG.showDevice(ip)                       -> opens the details dialog
  */
 "use strict";
 (() => {
@@ -41,11 +40,4 @@
       ])]);
   };
 
-  SNG.showDevice = async ip => {
-    try {
-      const d = await api("GET", `/api/devices/${encodeURIComponent(ip)}`);
-      const close = () => document.getElementById("detail-dialog").close();
-      SNG.showDetail("Device details", SNG.deviceView(d, { onChange: async () => close() }));
-    } catch (e) { toast(e.message, "error"); }
-  };
 })();

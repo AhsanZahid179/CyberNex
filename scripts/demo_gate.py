@@ -3,6 +3,7 @@
 Usage: python3 scripts/demo_gate.py USERNAME   (password on stdin)
 """
 import os
+import sqlite3
 import subprocess
 import sys
 import time
@@ -18,11 +19,11 @@ SWITCH = {"tester": "s1", "client_3": "s2", "client_4": "s2"}
 def main():
     user, password = sys.argv[1], sys.stdin.readline().rstrip("\n")
     req("POST", "/login", form={"username": user, "password": password, "csrf_token": csrf_from("/login")})
-    hdr = {"X-CSRFToken": csrf_from("/dashboard")}
+    hdr = {"X-CSRFToken": csrf_from("/demo")}
     call = lambda m, p, b=None: (lambda r: (r[0], jbody(r[2])))(req(m, p, body=b, headers=hdr))  # noqa: E731
     state = lambda: call("GET", "/api/demo")[1] or {}  # noqa: E731
     last = lambda: (state().get("runs") or [{}])[-1]  # noqa: E731
-    active = lambda: (call("GET", "/api/mitigations")[1] or {}).get("active", [])  # noqa: E731
+    active = lambda: state().get("blocks") or []  # noqa: E731
     blocked = lambda h: f"priority=2000,ip,nw_src={IP[h]} actions=drop" in flows(SWITCH[h])  # noqa: E731
     reach = lambda: (call("POST", "/api/demo/probe", {})[1] or {}).get("reached")  # noqa: E731
 
@@ -98,7 +99,8 @@ def main():
     print(sh("ovs-ofctl -O OpenFlow13 dump-flows s1 table=1 | grep priority=5"), end="")
     release()
     check("with its own address, unblocked, it can again", wait(lambda: lab("tester", WEB) == 0, 12))
-    check("admin_ws was never blocked", not any(m["source_ip"] == "10.0.0.1" for m in (call("GET", "/api/mitigations")[1] or {}).get("recent", [])))
+    check("admin_ws was never blocked", not sqlite3.connect(os.environ["SENTRY_DB_PATH"]).execute(
+        "SELECT count(*) FROM mitigation_actions WHERE source_ip='10.0.0.1'").fetchone()[0])
     a = call("GET", "/api/analytics")[1] or {}
     print("  alert to block by method:", {k: round(v["mean"], 1) for k, v in a.get("mitigation_latency_by_method", {}).items()})
     print(f"DEMO RESULT: {results['pass']} passed, {results['fail']} failed")

@@ -6,7 +6,6 @@
 
   const FILTER = { active: ["active", "1"], critical: ["level", "critical"] };
   let shown = null;
-  if (FILTER[new URLSearchParams(location.search).get("show")]) form.elements.show.value = new URLSearchParams(location.search).get("show");
 
   async function load() {
     const params = new URLSearchParams(), q = form.elements.q.value.trim(), filter = FILTER[form.elements.show.value];

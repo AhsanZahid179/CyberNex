@@ -40,6 +40,28 @@
   </details>
 
 <section class="card">
+  <div class="card-head"><h2>{{ icon("settings") }}Settings</h2></div>
+  <div class="grid two">
+    <div>
+      <label for="s-detect">Detection method</label>
+      <select id="s-detect">
+        <option value="fixed_threshold">Fixed limit (from the policy)</option>
+        <option value="adaptive_baseline">Adaptive (learns normal traffic)</option>
+      </select>
+      <p class="muted small">Adaptive learns each machine's usual rate. It can react at as little as half the policy limit, never above it. Live Demo switches back to the fixed limit each time it starts an attack.</p>
+    </div>
+    <div>
+      <label for="s-hold">How long a block lasts</label>
+      <select id="s-hold">
+        <option value="true">Until you unblock the device</option>
+        <option value="false">For the time set in the policy</option>
+      </select>
+      <p class="muted small">Applies to automatic blocks placed from now on, also in Live Demo.</p>
+    </div>
+  </div>
+</section>
+
+<section class="card">
   <div class="card-head"><h2>{{ icon("policy") }}Security policies</h2><span class="muted small">One enabled policy per target and metric</span></div>
   <div class="table-wrap">
     <table>

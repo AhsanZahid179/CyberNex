@@ -11,6 +11,8 @@
 <div class="screen">
 <section class="notice warning hidden" id="demo-setup" aria-live="polite"></section>
 
+<section class="notice critical blocked-now hidden" id="blocked-now" aria-live="polite"></section>
+
 <section class="demo-bar">
   <button type="button" id="btn-flood" class="attack">{{ icon("threats") }}Attack website</button>
   <button type="button" id="btn-group">Attack from 3 machines</button>
@@ -28,9 +30,6 @@
 <section class="card story">
   <div class="story-head">
     <h2 id="headline" aria-live="polite">Loading…</h2>
-    <div class="pace">
-      <button type="button" class="small hidden" id="btn-replay">Replay</button>
-    </div>
   </div>
   <ol class="track" id="track"></ol>
   <p class="pace-note" id="pace-note"></p>
@@ -64,17 +63,16 @@
     <button type="button" role="tab" id="tab-charts" aria-controls="panel-charts" aria-selected="false" tabindex="-1">Charts</button>
     <button type="button" role="tab" id="tab-report" aria-controls="panel-report" aria-selected="false" tabindex="-1">Attack report</button>
     <button type="button" role="tab" id="tab-compare" aria-controls="panel-compare" aria-selected="false" tabindex="-1">With and without protection</button>
-    <button type="button" class="small hidden" id="btn-print">Save as PDF</button>
   </div>
-  <div class="panel printable" role="tabpanel" id="panel-device" aria-labelledby="tab-device"><div id="device"></div></div>
+  <div class="panel" role="tabpanel" id="panel-device" aria-labelledby="tab-device"><div id="device"></div></div>
   <div class="panel off" role="tabpanel" id="panel-charts" aria-labelledby="tab-charts">
     <div class="grid two">
       <div><h3>Requests reaching the website</h3><div id="chart-rps"></div></div>
       <div><h3>Visitor page load time</h3><div id="chart-ms"></div></div>
     </div>
   </div>
-  <div class="panel printable off" role="tabpanel" id="panel-report" aria-labelledby="tab-report"><h2 class="print-only">Attack report</h2><div id="report"></div></div>
-  <div class="panel printable off" role="tabpanel" id="panel-compare" aria-labelledby="tab-compare"><h2 class="print-only">With and without protection</h2><div id="compare"></div></div>
+  <div class="panel off" role="tabpanel" id="panel-report" aria-labelledby="tab-report"><div id="report"></div></div>
+  <div class="panel off" role="tabpanel" id="panel-compare" aria-labelledby="tab-compare"><div id="compare"></div></div>
 </section>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/demo.js') }}"></script>{% endblock %}

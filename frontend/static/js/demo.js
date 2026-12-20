@@ -79,8 +79,6 @@
   }
   const attacking = v => !!v.r && v.r.status === "running" && v.now >= v.r.attack_at;
 
-  $("btn-replay").onclick = () => { const r = last(); if (r && r.attack_at) startPlay(r); draw(); };
-
   /* ---------- controls ---------- */
   async function setProtection(on) {
     if (on && !await confirmAction("Turn protection on?", "CYBERNEX will block attackers automatically on the switches.", "Turn on")) return;
@@ -97,7 +95,6 @@
   $("btn-stop").onclick = () => act(() => api("POST", "/api/demo/stop", {}));
   $("prot-on").onclick = () => act(() => setProtection(true));
   $("prot-off").onclick = () => act(() => setProtection(false));
-  $("btn-print").onclick = () => window.print();
   if ($("btn-full")) {
     $("btn-full").onclick = async () => {
       try { await (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); }
@@ -203,8 +200,6 @@
       // replace only what changed, so the highlight plays once per step
       fresh.forEach((li, i) => { if (!box.children[i]) box.append(li); else if (!box.children[i].isEqualNode(li)) box.children[i].replaceWith(li); });
     }
-    const r = last();
-    $("btn-replay").classList.toggle("hidden", !!play || !r || !r.ended_at || !r.detected_at);
     $("pace-note").textContent = play ? "Slow motion. The times shown are the real ones." : "";
   }
 
@@ -389,7 +384,7 @@
         ["OpenFlow rule", r.rule ? el("span", { class: "mono", text: `cookie 0x${r.rule.cookie} · priority ${r.rule.priority}` }) : "—"],
       ])]));
     if (r.explanation) box.append(el("details", {}, [el("summary", { text: "Engine's own explanation" }), el("p", { class: "muted small", text: r.explanation })]));
-    if (r.incident_id) box.append(el("p", { class: "no-print" }, el("a", { class: "small", href: "/incidents", text: `Incident #${r.incident_id} in the log` })));
+    if (r.incident_id) box.append(el("p", {}, el("a", { class: "small", href: "/incidents", text: `Incident #${r.incident_id} in the log` })));
   }
   let reportKey = "";
   function drawCompare() {
@@ -425,6 +420,18 @@
       try { await api("POST", `/api/mitigations/${x.mitigation_id}/release`, { confirm: true }); } catch (e) { toast(`${x.host}: ${e.message}`, "error"); }
     }
     await refresh();
+  }
+  /* Blocks that the card beside the map does not show, for example after a restart of the lab. */
+  let blockedKey = "";
+  function drawBlocked() {
+    const r = last(), covered = r && (play || restricted(r)) ? r.sources.map(x => x.mitigation_id) : [];
+    const list = state.blocks.filter(b => !covered.includes(b.id)), key = JSON.stringify(list), box = $("blocked-now");
+    if (key === blockedKey) return;
+    blockedKey = key;
+    clear(box).classList.toggle("hidden", !list.length);
+    if (list.length) box.append(el("strong", { text: "Blocked now" }), ...list.map(b => el("div", {}, [
+      `${b.host} · ${b.ip}${b.kind === "rate_limit" ? " (slowed down)" : ""}`,
+      el("button", { type: "button", class: "small", text: "Unblock", onclick: () => SNG.unblockDevice({ name: b.host, ip: b.ip, block: b }, refresh) })])));
   }
   const blockId = () => device && device.block ? device.block.id : 0;
   async function testAccess() {
@@ -484,7 +491,6 @@
     drawStory(view); drawMap(view); drawMeters(view); drawDevice(view);
     const key = JSON.stringify([play ? play.stage : -1, state.runs.map(({ points, visits, ...r }) => r)]);  // keep an opened explanation open
     if (key !== reportKey) { reportKey = key; drawReport(view.r); drawCompare(); }
-    $("btn-print").classList.toggle("hidden", !(view.r && view.r.ended_at));
   }
   let visitorsAsked = false;
   async function refresh() {
@@ -496,7 +502,7 @@
     }
     const r = last();
     if (r && r.detected_at) device = await api("GET", `/api/devices/${r.source_ip}`);
-    drawControls(); drawSite(); draw(); drawCharts(view);
+    drawControls(); drawSite(); draw(); drawBlocked(); drawCharts(view);
   }
   buildMap();
   requestAnimationFrame(animate);

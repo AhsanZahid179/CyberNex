@@ -1,4 +1,4 @@
-"""JSON API used by the dashboard. Every route requires an authenticated administrator and
+"""JSON API used by the pages. Every route requires an authenticated administrator and
 every state-changing route is CSRF-protected (X-CSRFToken header) by the app-level CSRFProtect.
 
 All figures come from the database or the controller. When a source has no data the API
@@ -17,8 +17,8 @@ from flask_login import current_user, login_required
 from sqlalchemy import func, or_, select
 
 from backend.services import audit, policy_service, settings_service
-from database.models import (AuditLog, MitigationAction, PolicyHistory, SecurityIncident, SecurityPolicy,
-                             TrafficStatistic, utcnow)
+from database.models import (MitigationAction, PolicyHistory, SecurityIncident, SecurityPolicy, TrafficStatistic,
+                             utcnow)
 from network import network_config as net
 
 bp = Blueprint("api", __name__, url_prefix="/api")
@@ -80,42 +80,17 @@ def _engine_status(s) -> dict:
     return out
 
 
-# --- overview ------------------------------------------------------------------------
+# --- system status (top bar of every page) ----------------------------------------------
 @bp.get("/overview")
 def overview():
     ctrl = _controller()
     live = ctrl.get("data") if ctrl.get("connected") and "data" in ctrl else None
-    since = utcnow() - timedelta(hours=24)
     with _db().session() as s:
-        active_policies = s.scalar(select(func.count()).select_from(SecurityPolicy).where(
-            SecurityPolicy.deleted_at.is_(None), SecurityPolicy.enabled.is_(True)))
-        incidents_24h = s.scalar(select(func.count()).select_from(SecurityIncident)
-                                 .where(SecurityIncident.opened_at >= since))
-        open_incidents = s.scalar(select(func.count()).select_from(SecurityIncident)
-                                  .where(SecurityIncident.closed_at.is_(None)))
-        active_mitigations = list(s.scalars(select(MitigationAction).where(MitigationAction.status == "installed")))
-        by_level = dict(s.execute(select(SecurityIncident.threat_level, func.count())
-                                  .where(SecurityIncident.opened_at >= since)
-                                  .group_by(SecurityIncident.threat_level)).all())
-        recent = list(s.scalars(select(SecurityIncident).order_by(SecurityIncident.opened_at.desc()).limit(8)))
-        safe_mode = settings_service.get_setting(s, "safe_mode", True)
-        engine = _engine_status(s)
         return jsonify({
-            "engine": engine,
-            "active_mitigations": [_mitigation_summary(m) for m in active_mitigations],
-            "generated_at": _iso(utcnow()),
-            "controller": {"connected": bool(ctrl.get("connected") and live is not None),
-                           "error": ctrl.get("error")},
+            "engine": _engine_status(s),
+            "controller": {"connected": live is not None, "error": ctrl.get("error")},
             "switches": len(live.get("switches", [])) if live else None,
-            "hosts": len(live.get("hosts", [])) if live else None,
-            "active_policies": active_policies,
-            "incidents_24h": incidents_24h,
-            "open_incidents": open_incidents,
-            "blocked_sources": sum(1 for m in active_mitigations if m.kind == "temporary_block"),
-            "rate_limited_sources": sum(1 for m in active_mitigations if m.kind == "rate_limit"),
-            "threat_distribution": {"warning": by_level.get("warning", 0), "critical": by_level.get("critical", 0)},
-            "recent_events": [_incident_summary(i) for i in recent],
-            "safe_mode": safe_mode,
+            "safe_mode": settings_service.get_setting(s, "safe_mode", True),
         })
 
 
@@ -171,23 +146,6 @@ def traffic():
                            "src_ip": ip, "host_id": host.host_id if host else None,
                            "points": avg(pts, cycles[(src, metric)])})
     return jsonify({"bucket_seconds": bucket, "series": series})
-
-
-# --- topology --------------------------------------------------------------------------
-@bp.get("/topology")
-def topology():
-    ctrl = _controller()
-    configured = {
-        "switches": [{"name": s.name, "dpid": s.dpid} for s in net.SWITCHES],
-        "links": [{"a": a, "b": b} for a, b in net.SWITCH_LINKS],
-        "hosts": [{"host_id": h.host_id, "mn_name": h.mn_name, "ip": h.ip, "mac": h.mac, "switch": h.switch,
-                   "role": h.role.value, "protected": h.protected} for h in net.HOSTS],
-    }
-    return jsonify({
-        "controller": {"connected": bool(ctrl.get("connected") and "data" in ctrl), "error": ctrl.get("error")},
-        "configured": configured,
-        "live": ctrl.get("data") if ctrl.get("connected") else None,
-    })
 
 
 # --- policies --------------------------------------------------------------------------
@@ -341,51 +299,6 @@ def _mitigation_summary(m: MitigationAction) -> dict:
     }
 
 
-@bp.get("/mitigations")
-def mitigations():
-    with _db().session() as s:
-        active = s.scalars(select(MitigationAction).where(MitigationAction.status.in_(("pending", "installed")))
-                           .order_by(MitigationAction.requested_at.desc())).all()
-        recent = s.scalars(select(MitigationAction).where(MitigationAction.status.in_(("released", "failed")))
-                           .order_by(MitigationAction.requested_at.desc()).limit(50)).all()
-        return jsonify({"active": [_mitigation_summary(m) for m in active],
-                        "recent": [_mitigation_summary(m) for m in recent],
-                        "controller_connected": bool(_controller().get("connected"))})
-
-
-@bp.post("/mitigations")
-def manual_mitigation():
-    """Administrator-requested block / rate limit. Goes through the same verified install path as
-    automatic mitigations; the switch's hard_timeout enforces the chosen duration exactly."""
-    from security import mitigation_service
-    body = _json_body()
-    if body.get("confirm") is not True:
-        return jsonify({"errors": [{"field": "confirm", "message": "manual enforcement must be confirmed"}]}), 400
-    allowed = {"source_ip", "kind", "duration_seconds", "rate_limit_kbps", "until_released", "confirm"}
-    unknown = sorted(set(body) - allowed)
-    if unknown:
-        return jsonify({"errors": [{"field": k, "message": "unknown field"} for k in unknown]}), 400
-    kind = body.get("kind")
-    duration = None if body.get("until_released") is True else body.get("duration_seconds", 0)
-    if duration is None and body.get("until_released") is not True:
-        duration = 0  # an explicit null is a mistake, not a request for a permanent block
-    try:
-        mitigation_service.check_request(kind, body.get("source_ip"), duration,
-                                         body.get("rate_limit_kbps") if kind == "rate_limit" else None)
-        m = mitigation_service.install(_db(), current_app.extensions["sentry_controller"], kind=kind,
-                                       source_ip=body["source_ip"], duration=duration,
-                                       kbps=body.get("rate_limit_kbps") if kind == "rate_limit" else None,
-                                       origin="manual", admin=current_user)
-    except mitigation_service.MitigationError as exc:
-        return jsonify({"errors": [{"field": "mitigation", "message": str(exc)}]}), 400
-    with _db().session() as s:
-        row = s.get(MitigationAction, m.id)
-        data = _mitigation_summary(row)
-    if m.status != "installed":
-        return jsonify({"error": f"The switch did not confirm the rule: {m.error}", "mitigation": data}), 502
-    return jsonify(data), 201
-
-
 @bp.post("/mitigations/<int:mitigation_id>/release")
 def release_mitigation(mitigation_id):
     from security import mitigation_service
@@ -483,23 +396,7 @@ def _experiments() -> dict:
     return {"experiments": runs[-500:], "experiment_summary": summary}
 
 
-# --- audit & settings ------------------------------------------------------------------
-@bp.get("/audit")
-def audit_log():
-    limit = _int_arg("limit", 100, 1, 500)
-    q = select(AuditLog).order_by(AuditLog.id.desc()).limit(limit)
-    category = request.args.get("category")
-    if category in ("auth", "policy", "mitigation", "settings", "controller", "system"):
-        q = q.where(AuditLog.category == category)
-    before = request.args.get("before", type=int)
-    if before:
-        q = q.where(AuditLog.id < before)
-    with _db().session() as s:
-        return jsonify([{"id": a.id, "created_at": _iso(a.created_at), "actor": a.actor_name,
-                         "category": a.category, "action": a.action, "target": a.target,
-                         "details": a.details, "client_ip": a.client_ip} for a in s.scalars(q)])
-
-
+# --- settings ---------------------------------------------------------------------------
 @bp.get("/settings")
 def get_settings():
     with _db().session() as s:

@@ -83,6 +83,8 @@
     const rows = clear($("policy-rows"));
     const [policies, settings] = await Promise.all([api("GET", "/api/policies"), api("GET", "/api/settings")]);
     hold = settings.hold_blocks === true;
+    $("s-hold").value = String(hold);
+    $("s-detect").value = settings.detection_mode || "fixed_threshold";
     if (!policies.length) {
       rows.append(emptyRow(8, "No policies yet", "Create one from an intent or with the builder. Detection only runs for enabled policies."));
       return;
@@ -109,7 +111,7 @@
         el("td", { class: "mono", text: p.target }),
         el("td", { text: describe(p) }),
         el("td", {}, [responseText(p), hold && p.response === "temporary_block"
-          ? el("div", { class: "muted small", text: `The policy's ${p.block_duration_seconds} s is not used. Change this in Settings.` }) : ""]),
+          ? el("div", { class: "muted small", text: `The policy's ${p.block_duration_seconds} s is not used. Change this under Settings.` }) : ""]),
         el("td", {}, statusPill(p.enabled ? "Enabled" : "Disabled", p.enabled ? "good" : "")),
         el("td", { class: "muted", text: p.origin }),
         el("td", { class: "num", text: p.version }),
@@ -179,6 +181,21 @@
     $("builder-box").open = true;
     form.scrollIntoView({ behavior: "smooth" });
   });
+
+  /* ---------- settings ---------- */
+  async function save(change, message) {
+    try { await api("PUT", "/api/settings", change); toast(message, "success"); } catch (e) { toast(e.message, "error"); }
+    await loadPolicies();  // also shows the saved settings again
+  }
+  $("s-detect").addEventListener("change", async () => {
+    const adaptive = $("s-detect").value === "adaptive_baseline";
+    if (adaptive && !await confirmAction("Use adaptive detection?",
+      "A machine whose traffic jumps far above its own normal rate can be caught at as little as half the policy limit.",
+      "Use adaptive")) { $("s-detect").value = "fixed_threshold"; return; }
+    await save({ detection_mode: $("s-detect").value, confirm: true }, `Detection method: ${adaptive ? "adaptive" : "fixed limit"}`);
+  });
+  $("s-hold").addEventListener("change", () => save({ hold_blocks: $("s-hold").value === "true" },
+    $("s-hold").value === "true" ? "Blocks last until you unblock the device" : "Blocks last as long as the policy says"));
 
   loadMeta().then(loadPolicies).catch(e => toast(e.message, "error"));
 })();

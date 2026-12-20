@@ -59,7 +59,7 @@ def _unauthorized():
     return redirect(url_for("auth.login"))
 
 
-ACTIVITY_HEADER = "X-SNG-Activity"  # sent by the dashboard scripts only after real user input
+ACTIVITY_HEADER = "X-SNG-Activity"  # sent by the page scripts only after real user input
 
 
 def _is_user_activity() -> bool:
@@ -146,7 +146,7 @@ GENERIC_FAILURE = "Invalid username or password."
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if current_user.is_authenticated:
-        return redirect(url_for("pages.dashboard"))
+        return redirect(url_for("pages.demo"))
     if request.method == "GET":
         return render_template("login.html")
 
@@ -196,7 +196,7 @@ def login():
         login_user(user, remember=False)
         session["login_at"] = session["last_active"] = int(time.time())
         audit.record(s, "auth", "login_success", target=username, actor=user)
-    return redirect(url_for("pages.dashboard"))
+    return redirect(url_for("pages.demo"))
 
 
 @bp.route("/logout", methods=["POST"])

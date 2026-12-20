@@ -159,26 +159,19 @@ const SNG = (() => {
     tick();
   }
 
-  /* Topbar status: controller + safe mode, from the real overview endpoint. */
+  /* Topbar status: controller + safe mode, from /api/overview. */
   function setPill(id, text, cls) {
     const p = document.getElementById(id);
     if (!p) return;
     p.className = `pill ${cls}`;
     p.lastElementChild.textContent = text;
   }
-  function setDot(id, cls, title) {
-    const d = document.getElementById(id);
-    if (d) { d.className = `sys-dot ${cls}`; d.title = title; }
-  }
-  async function refreshTopbar(overview) {
-    const o = overview || await api("GET", "/api/overview");
+  async function refreshTopbar() {
+    const o = await api("GET", "/api/overview");
     const c = o.controller.connected, e = o.engine && o.engine.running;
     setPill("ctrl-pill", c ? "Controller online" : "Controller offline", c ? "good" : "critical");
     setPill("engine-pill", e ? "Engine running" : "Engine stopped", e ? "good" : "critical");
     setPill("safe-pill", o.safe_mode ? "Protection off" : "Protection on", o.safe_mode ? "warning" : "good");
-    setDot("side-ctrl", c ? "good" : "critical", c ? "connected" : (o.controller.error || "not connected"));
-    setDot("side-engine", e ? "good" : "critical", e ? `cycle ${o.engine.cycle}` : (o.engine && o.engine.reason) || "not running");
-    return o;
   }
 
   /* Small helpers shared by page scripts */
@@ -223,8 +216,6 @@ const SNG = (() => {
 })();
 
 document.addEventListener("DOMContentLoaded", () => {
-  if (!document.body.dataset.ownTopbar && document.getElementById("ctrl-pill")) {
-    SNG.poll(() => SNG.refreshTopbar(), 10000);
-  }
+  SNG.poll(SNG.refreshTopbar, 10000);
   SNG.watchIdle();
 });

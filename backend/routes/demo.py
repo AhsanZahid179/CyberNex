@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from backend.routes.api import _controller, _engine_status
 from backend.services import audit, demo_service, settings_service
-from database.models import SecurityPolicy
+from database.models import MitigationAction, SecurityPolicy
 from network import network_config as net
 from network.demo_control import SCENARIOS as LAB_SCENARIOS
 
@@ -49,6 +49,14 @@ def _web_policy(session):
         .order_by(SecurityPolicy.threshold)).first()
 
 
+def _blocks(session) -> list:
+    """Every machine blocked or slowed down now. From the database, so it survives a page refresh or restart."""
+    rows = session.scalars(select(MitigationAction).where(MitigationAction.status == "installed")
+                           .order_by(MitigationAction.id)).all()
+    return [{"id": m.id, "ip": m.source_ip, "host": host.host_id if (host := net.host_by_ip(m.source_ip)) else m.source_ip,
+             "switch": m.switch_name, "kind": m.kind} for m in rows]
+
+
 def _state(lab: dict | None, error: str | None = None) -> dict:
     ctrl = _controller()
     with _db().session() as s:
@@ -67,6 +75,7 @@ def _state(lab: dict | None, error: str | None = None) -> dict:
             "attacker": {"host": ATTACKER.host_id, "ip": ATTACKER.ip, "switch": ATTACKER.switch},
             "busy": _busy(s, [x["host"] for r in ((lab or {}).get("runs") or [])[-1:] for x in r.get("sources") or []]
                           or [ATTACKER.host_id]),
+            "blocks": _blocks(s),
             "visitors_on": False, "visitor_points": [], "site_port": None, "now": None, "runs": [],
         }
         if lab is not None:
@@ -103,7 +112,7 @@ def _command(doc: dict, action: str, details: dict | None = None):
 
 def _prepare(session, scenario: str) -> None:
     """Put the settings a run needs in place, so the page needs no options: the detection method of
-    the scenario and, unless the administrator chose otherwise in Settings, blocks that last until
+    the scenario and, unless the administrator chose otherwise on Intents & Policies, blocks that last until
     somebody ends them."""
     wanted = {"detection_mode": SCENARIOS[scenario]}
     if settings_service.get_setting(session, "hold_blocks") is None:
