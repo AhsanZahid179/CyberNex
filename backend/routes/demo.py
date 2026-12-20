@@ -6,7 +6,7 @@ from flask_login import current_user, login_required
 from sqlalchemy import select
 
 from backend.routes.api import _controller, _engine_status
-from backend.services import audit, demo_service, policy_service, settings_service
+from backend.services import audit, demo_service, settings_service
 from database.models import SecurityPolicy
 from network import network_config as net
 from network.demo_control import SCENARIOS as LAB_SCENARIOS
@@ -14,11 +14,7 @@ from network.demo_control import SCENARIOS as LAB_SCENARIOS
 bp = Blueprint("demo", __name__, url_prefix="/api/demo")
 
 # Detection method each attack is meant to show.
-SCENARIOS = {"flood": "fixed_threshold", "sneaky": "adaptive_baseline", "group": "fixed_threshold",
-             "password": "fixed_threshold"}
-LOGIN_METRIC = "failed_logins_per_second"
-LOGIN_POLICY = {"name": "Rydex password guessing", "target": "web_server", "metric": LOGIN_METRIC, "threshold": 2,
-                "duration_seconds": 3, "response": "temporary_block", "block_duration_seconds": 30, "enabled": True}
+SCENARIOS = {"flood": "fixed_threshold", "sneaky": "adaptive_baseline", "group": "fixed_threshold"}
 ATTACKER = next(h for h in net.HOSTS if h.role is net.HostRole.TESTER)
 SERVER = next(h for h in net.HOSTS if h.role is net.HostRole.SERVER)
 
@@ -46,10 +42,10 @@ def _busy(session, host_ids) -> str | None:
     return None
 
 
-def _web_policy(session, metric="http_requests_per_second"):
+def _web_policy(session):
     return session.scalars(select(SecurityPolicy).where(
         SecurityPolicy.deleted_at.is_(None), SecurityPolicy.enabled.is_(True),
-        SecurityPolicy.target == SERVER.host_id, SecurityPolicy.metric == metric)
+        SecurityPolicy.target == SERVER.host_id, SecurityPolicy.metric == "http_requests_per_second")
         .order_by(SecurityPolicy.threshold)).first()
 
 
@@ -133,12 +129,7 @@ def start():
         reason = _busy(s, LAB_SCENARIOS[scenario].get("hosts", (ATTACKER.host_id,)))
         if reason:
             return jsonify({"error": reason}), 409
-        if scenario == "password":
-            if _web_policy(s, LOGIN_METRIC) is None:
-                made = policy_service.create_policy(s, dict(LOGIN_POLICY), current_user, origin="builder")
-                if not made.ok:
-                    return jsonify({"error": made.errors[0]["message"]}), 409
-        elif _web_policy(s) is None:
+        if _web_policy(s) is None:
             return jsonify({"error": "Create the website policy first."}), 409
         _prepare(s, scenario)
         protection = not settings_service.get_setting(s, "safe_mode", True)

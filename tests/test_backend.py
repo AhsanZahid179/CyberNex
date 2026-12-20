@@ -79,16 +79,13 @@ class BackendTests(unittest.TestCase):
             self.assertEqual(self._api("POST", "/api/demo/start", {"scenario": "sneaky"}).status_code, 503)
         self.assertEqual(settings(), before)  # no lab, nothing changed
         with mock.patch.object(demo_service, "ask", return_value=lab) as ask:
-            for bad in (None, "udp", {"x": 1}, ["flood"]):
+            for bad in (None, "udp", "password", {"x": 1}, ["flood"]):
                 self.assertEqual(self._api("POST", "/api/demo/start", {"scenario": bad}).status_code, 400)
             ask.assert_not_called()
             self.assertEqual(self._api("POST", "/api/demo/start", {"scenario": "sneaky"}).status_code, 200)
             self.assertEqual(settings(), ["adaptive_baseline", True, True])  # protection is never switched on here
             self.assertEqual(self._api("POST", "/api/demo/start", {"scenario": "flood"}).status_code, 200)
             self.assertEqual(settings(), ["fixed_threshold", True, True])
-            for _ in range(2):  # the sign-in policy is created once
-                self.assertEqual(self._api("POST", "/api/demo/start", {"scenario": "password"}).status_code, 200)
-            self.assertEqual([p["metric"] for p in self.client.get("/api/policies").get_json()].count("failed_logins_per_second"), 1)
             self.assertEqual(self._api("POST", "/api/demo/start", {"scenario": "group"}).status_code, 200)
             self.assertEqual(self._api("PUT", "/api/settings", {"hold_blocks": False}).status_code, 200)
             self.assertEqual(self._api("POST", "/api/demo/start", {"scenario": "flood"}).status_code, 200)

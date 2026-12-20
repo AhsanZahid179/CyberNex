@@ -116,11 +116,6 @@ class ControlTests(unittest.TestCase):
         self.assertEqual([p["sent"] for p in run["points"]], [15])  # one second, all machines added up
         self.assertEqual({h for h, argv in self.launched if "visitor" in argv}, {"client_2", "client_3", "client_4"})
 
-    def test_password_guessing_uses_the_sign_in_page(self):
-        self.demo.handle({"cmd": "start", "scenario": "password"})
-        self._wait("running")
-        self.assertEqual([h for h, argv in self.launched if "guess" in argv], ["tester"])
-
     def test_previous_attack_does_not_spoil_the_before_figure(self):
         self.demo.handle({"cmd": "start", "scenario": "flood"})
         self._wait("running")

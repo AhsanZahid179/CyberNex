@@ -1,5 +1,5 @@
 #!/bin/bash
-# Live Demo gate: the three demo attacks, a pausing attacker and false addresses, on the real switches.
+# Live Demo gate: both demo attacks, a pausing attacker and false addresses, on the real switches.
 # Run as root:  sudo bash scripts/gate_demo.sh      (fresh database runtime/gate_demo.db)
 set -u
 cd "$(dirname "$0")/.."

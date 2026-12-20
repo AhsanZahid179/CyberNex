@@ -38,7 +38,6 @@ SCENARIOS = {
     # each machine stays under the limit of 50; together they send about 105
     "group": {"label": "Attack from 3 machines", "profile": "35:25", "attack_offset": 0,
               "hosts": ("tester", "client_3", "client_4")},
-    "password": {"label": "Password guessing", "profile": "6:25", "attack_offset": 0, "mode": "guess"},
 }
 
 
@@ -184,7 +183,7 @@ class DemoControl:
                 if not cancel.is_set():
                     self.attack_procs = procs
                     for source in run["sources"]:
-                        proc, reader = self._start(source["host"], [spec.get("mode", "flood"), "--profile", spec["profile"]], sink())
+                        proc, reader = self._start(source["host"], ["flood", "--profile", spec["profile"]], sink())
                         procs.append(proc)
                         readers.append(reader)
                     run["started_at"] = time.time()

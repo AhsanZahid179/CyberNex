@@ -52,7 +52,7 @@ def main():
     print(f"  preview pictures took {time.time() - t0 - 1.5:.1f} s; visitor page load up to {max(during)} ms")
     check("visitor page load stays under 100 ms while the preview loads", max(during) < 100, during)
 
-    for scenario, hosts in (("flood", ["tester"]), ("group", ["tester", "client_3", "client_4"]), ("password", ["tester"])):
+    for scenario, hosts in (("flood", ["tester"]), ("group", ["tester", "client_3", "client_4"])):
         print(f"== {scenario}")
         wait(lambda: not state().get("busy"), 60)
         st, _ = call("POST", "/api/demo/start", {"scenario": scenario})

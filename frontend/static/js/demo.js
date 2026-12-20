@@ -20,8 +20,6 @@
   const group = r => (r.sources || []).length > 1;
   const who = r => group(r) ? `${r.sources.length} machines` : r.source_host;
   const is = r => group(r) ? "are" : "is";
-  const guessing = r => r.scenario === "password";
-  const things = r => guessing(r) ? "wrong passwords" : "fake requests";
   const secs = v => `${v.toFixed(1)} s`;
   const clock = t => SNG.fmtTime(new Date(t * 1000).toISOString());
   const liveNow = () => state.now === null ? 0 : state.now + (performance.now() - receivedAt) / 1000;
@@ -94,7 +92,7 @@
     duration_seconds: 3, response: "temporary_block", block_duration_seconds: 30, enabled: true,
   }).then(() => toast("Website policy created", "success"));
 
-  const ATTACKS = ["flood", "group", "password"].map(scenario => [$(`btn-${scenario}`), scenario]);
+  const ATTACKS = ["flood", "group"].map(scenario => [$(`btn-${scenario}`), scenario]);
   for (const [button, scenario] of ATTACKS) button.onclick = () => act(() => api("POST", "/api/demo/start", { scenario }));
   $("btn-stop").onclick = () => act(() => api("POST", "/api/demo/stop", {}));
   $("prot-on").onclick = () => act(() => setProtection(true));
@@ -160,9 +158,9 @@
     if (r.blocked_at) return [`${name} ${it} ${r.kind === "rate_limit" ? "slowed down" : "blocked"} ${group(r) ? "at their own switches" : `at switch ${r.switch}`}`, "good"];
     if (r.decided_at) return [`Decision: ${r.kind === "rate_limit" ? "slow down" : "block"} ${name}`, "warn"];
     if (r.ended_at) return r.protection ? ["The attack ended before a block was needed", ""]
-      : [`Not stopped: ${fmtNum(r.requests_reached, 0)} ${things(r)} got through`, "bad"];
+      : [`Not stopped: ${fmtNum(r.requests_reached, 0)} fake requests got through`, "bad"];
     if (r.detected_at) return r.protection ? ["Attack detected. Making sure it is not a short burst.", "warn"] : ["Attack detected, but protection is off", "bad"];
-    return [guessing(r) ? "Someone is guessing passwords on Rydex" : "Rydex is under attack", "bad"];
+    return ["Rydex is under attack", "bad"];
   }
   function steps({ r, now }) {
     if (!r) return [
@@ -174,10 +172,10 @@
     const out = [];
     out.push({ t: "Attack", at: started ? clock(r.attack_at) : "", cls: started ? "bad" : "now",
       d: !r.started_at ? "Measuring normal visits first…" : !started ? `Learning ${name}'s usual rate.`
-        : `${name} ${group(r) ? "send" : "sends"} ${things(r)}${r.peak_rps ? `, up to ${fmtNum(r.peak_rps, 0)} per second` : ""}.` });
+        : `${name} ${group(r) ? "send" : "sends"} fake requests${r.peak_rps ? `, up to ${fmtNum(r.peak_rps, 0)} per second` : ""}.` });
     out.push({ t: "Detected", at: since(r.detected_at), cls: r.detected_at ? "warn" : over ? "miss" : started ? "now" : "",
       d: r.detected_at ? (r.method === "group_total" ? "Each machine is under the limit, but together they are over it."
-        : `${fmtNum(r.observed, 0)} ${guessing(r) ? "failed logins" : "requests"}/s measured. The limit is ${fmtNum(r.limit, 0)}.`)
+        : `${fmtNum(r.observed, 0)} requests/s measured. The limit is ${fmtNum(r.limit, 0)}.`)
         : over ? "The limit was not crossed." : "Counting requests from every machine." });
     out.push({ t: "Decided", at: since(r.decided_at), cls: r.decided_at ? "warn" : r.detected_at && (off || over) ? "miss" : r.detected_at ? "now" : "",
       d: r.decided_at ? `Over the limit in every check, one per second: ${r.kind === "rate_limit" ? "slow down" : "block"} ${name}.`
@@ -186,7 +184,7 @@
       d: r.blocked_at ? `${group(r) ? "Every machine has a rule on its own switch." : `Rule confirmed on switch ${r.switch}.`}`
         : off ? "Nothing blocks the attacker." : "A rule goes on the attacker's own switch." });
     out.push({ t: "Recovered", at: since(r.recovered_at), cls: r.recovered_at ? "good" : over && !r.blocked_at ? "miss" : r.blocked_at ? "now" : "",
-      d: r.recovered_at ? (r.recovered_ms === null ? "Traffic is normal and the incident is closed." : `Rydex loads in ${ms(r.recovered_ms)}${guessing(r) ? "" : " again"}.`)
+      d: r.recovered_at ? (r.recovered_ms === null ? "Traffic is normal and the incident is closed." : `Rydex loads in ${ms(r.recovered_ms)} again.`)
         : over && !r.blocked_at ? "The attack ended by itself." : r.blocked_at ? "Checking that Rydex loads normally." : "Rydex loads normally again." });
     return out;
   }
@@ -379,7 +377,7 @@
     box.append(el("div", { class: `notice ${verdict[0]} verdict` }, el("strong", { text: verdict[1] })), el("div", { class: "grid two" }, [
       kv([
         [group(r) ? "Attackers" : "Attacker", r.sources.map(x => `${x.host} · ${x.ip}`).join(", ")],
-        ["Peak rate", r.peak_rps ? `${fmtNum(r.peak_rps, 0)} ${guessing(r) ? "wrong passwords" : "requests"}/s${group(r) ? " in total" : r.limit ? ` (limit ${fmtNum(r.limit, 0)})` : ""}` : "—"],
+        ["Peak rate", r.peak_rps ? `${fmtNum(r.peak_rps, 0)} requests/s${group(r) ? " in total" : r.limit ? ` (limit ${fmtNum(r.limit, 0)})` : ""}` : "—"],
         ["Reached the website", `${r.requests_reached.toLocaleString()} requests`],
         ["Failed for the attacker", `${r.requests_failed.toLocaleString()} requests${r.ended_at ? "" : " so far"}`],
         ["Pages hit", r.pages.length ? r.pages.map(p => `${p.path} ×${p.hits.toLocaleString()}`).join(", ") : "—"],

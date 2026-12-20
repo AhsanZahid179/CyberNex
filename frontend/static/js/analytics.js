@@ -74,6 +74,7 @@
     const methods = a.mitigation_latency_by_method || {}, lat = clear($("latency-rows"));
     for (const [key, name] of Object.entries(METHODS)) {
       const m = methods[key];
+      if (!m && key === "failed_logins") continue;  // only with a policy for it
       lat.append(el("tr", {}, [td(name), td(String(m ? m.n : 0), "num"), ...(m ? [m.mean, m.min, m.max] : [null, null, null]).map(x => td(x === null ? "—" : `${fmtNum(x, 1)} s`, "num"))]));
     }
     stat("a-res", a.restriction_duration_seconds, "s", active ? "counted when a block ends" : "nothing blocked yet");
