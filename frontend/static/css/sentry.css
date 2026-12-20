@@ -652,6 +652,7 @@ table.compare td.num { font-weight: 700; font-size: 17px; }
 .vs-val { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 details.card h3 { margin: 22px 0 10px; }
 .kpi .value { font-size: 28px; }
+.sub-head { margin: 24px 0 10px; }
 @media (max-width: 1000px) { .findings { grid-template-columns: 1fr; } }
 
 /* ================= how it works ================= */
